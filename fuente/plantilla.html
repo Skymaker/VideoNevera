@@ -48,7 +48,7 @@ video.viva{opacity:1}
 #grabar i{width:22px;height:22px;border-radius:50%;background:#d3271a;flex:none}
 #grabar.graba{background:#c2281a;color:#fff}#grabar.graba i{border-radius:4px;background:#fff;width:16px;height:16px}
 @media(max-width:430px){#botones{gap:8px;font-size:16px}#botones button{padding:0 13px}}
-/* Mensajes sin enviar: fotos con imán en la puerta cerrada */
+/* Mensajes guardados: fotos con imán en la puerta cerrada */
 #imanes{position:absolute;left:40.9%;width:18.2%;top:56%;display:flex;justify-content:center;gap:4%;transition:opacity .12s}
 #imanes.fuera{opacity:0;visibility:hidden}
 #imanes button{position:relative;width:30%;aspect-ratio:3/3.7;padding:5px 5px 0;border-radius:2px;background:#f4f1e8;box-shadow:0 3px 8px #0008;color:#17333a;display:flex;flex-direction:column;font-size:13px;line-height:1.7;text-align:center}
@@ -60,7 +60,7 @@ video.viva{opacity:1}
 @media(min-width:600px){#mensaje[open]{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px}
   #mensaje>*{grid-column:2}#mensaje>#repaso{grid-column:1;grid-row:1/-1;margin:0;max-height:calc(100vh - 80px)}}
 #mensaje video{position:static;display:block;opacity:1;height:auto;max-height:42vh;border-radius:10px;background:#000;margin-bottom:14px;object-fit:contain}
-#mensaje label{display:block;margin-bottom:12px}#mensaje label[hidden],#mensaje form[hidden],#mensaje div[hidden],#mensaje p[hidden]{display:none}
+#mensaje [hidden],#mensaje p:empty{display:none}
 #mensaje .principal{background:#17474f;color:#fff}#mensaje #borrar{background:none;color:#a32a1d;text-decoration:underline;padding:0 6px}
 dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #micro{width:50px;padding:0!important;display:grid;place-items:center}
@@ -147,22 +147,9 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
   <h2 id="mtitulo">Tu mensaje</h2>
   <video id="repaso" controls playsinline></video>
   <p id="maviso" hidden></p>
-  <form id="envio">
-    <div class="fila" id="bajada"><button id="bajar" class="principal" type="button">Descargar al ordenador</button></div>
-    <label id="para">Correo de la otra persona <input id="correo" type="email" autocomplete="email" placeholder="nombre@ejemplo.com"></label>
-    <div class="fila">
-      <button id="porMenu" class="principal" type="button">Enviar por correo</button>
-      <button id="porCorreo" type="button">Abrir mi programa de correo</button>
-      <button id="porGmail" type="button">Abrir Gmail</button>
-    </div>
-    <small id="amano">Una página web no puede adjuntar archivos a un correo. Al abrirlo, el video se descarga y tienes que arrastrarlo tú al mensaje.</small>
-  </form>
-  <div id="confirma" hidden>
-    <p id="pasos"></p>
-    <p><b>¿Ya lo has enviado?</b></p>
-    <div class="fila"><button id="enviado" class="principal" type="button">Sí, borrar el mensaje</button><button id="aunNo" type="button">Todavía no</button></div>
-  </div>
-  <div class="fila" style="margin-bottom:0"><button id="luego" type="button">Dejarlo en la puerta</button><button id="borrar" type="button">Borrar sin enviar</button></div>
+  <div class="fila"><button id="bajar" class="principal" type="button">Descargar</button><button id="enviar" type="button">Compartir</button></div>
+  <p id="hecho" role="status"></p>
+  <div class="fila" style="margin-bottom:0"><button id="luego" type="button">Dejarlo en la puerta</button><button id="borrar" type="button">Borrar</button></div>
 </dialog>
 <script>
 // Solo para ordenador. El iPad se presenta como un Mac con pantalla táctil, y un móvil que pide la
@@ -180,6 +167,7 @@ if (enMovil) {
 }
 </script>
 <script>%%TRYSTERO%%</script>
+<script>%%MP4%%</script>
 <script>
 if (!enMovil) {
 const $ = id => document.getElementById(id);
@@ -231,18 +219,13 @@ function girar(g) {
   escena.style.transform = `translate(${x - vista.W / 2}px,${y}px) scale(${e})`;   // #escena ya parte del centro
   cerradaImg.classList.toggle('ver', g === 0);
   abiertaImg.classList.toggle('ver', g === ABIERTA);
-  if (g > 0 && g < ABIERTA) mezclar(ctx, g, !!agarre);
+  if (g === 0 || g === ABIERTA) return;
+  ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(fotoDe(g), 0, 0, 1300, 743);
 }
 
-function mezclar(ctx, g, nitido) {
-  let k = fotos.findIndex(f => f[0] > g);
-  const [ga, a] = fotos[k - 1], [gb, b] = fotos[k];
-  let t = (g - ga) / (gb - ga);
-  if (nitido) t = Math.round(t);   // con la puerta en la mano, el fotograma más cercano y nítido
-  // Si se mueve sola, mezcla de los dos fotogramas vecinos, respetando la transparencia
-  ctx.globalCompositeOperation = 'copy'; ctx.globalAlpha = 1 - t; ctx.drawImage(a, 0, 0, 1300, 743);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = t; ctx.drawImage(b, 0, 0, 1300, 743);
-}
+// El fotograma más cercano. Mezclar dos vecinos suaviza el giro, pero deja una puerta fantasma
+const fotoDe = g => fotos.reduce((a, b) => Math.abs(b[0] - g) < Math.abs(a[0] - g) ? b : a)[1];
 
 // La puerta se abre de un tirón y se cierra acompañada
 const recorrido = (desde, hasta, p) => p === 1 ? hasta : desde + (hasta - desde) * (hasta ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p));
@@ -356,7 +339,7 @@ function apagar() {
 const estado = $('estado'), otroVideo = $('otroVideo'), mini = $('mini'), foto = $('foto'), micro = $('micro'), dialogo = $('dialogo');
 let llave = null, invitado = false, sala = null, puertaRemota = null;
 let otro = null;                                // { id, abierta }
-let grabacion = null, cerrando = null, remoto = null, enviando = null, silencio = false, problema = '';
+let grabacion = null, cerrando = null, preparando = false, remoto = null, enviando = null, silencio = false, problema = '';
 
 const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.[\w-]+)?$/;   // sala y clave; lo que siga es de enlaces antiguos y se descarta
@@ -488,8 +471,7 @@ micro.onclick = () => {
 };
 
 // ---------- mensajes grabados ----------
-const MAXIMO = 120;                             // segundos; con este caudal caben en el adjunto de un correo
-const LIMITE = 18e6;                            // un adjunto crece un tercio y casi todos los correos cortan en 25 MB
+const MAXIMO = 120;                             // segundos
 const mensaje = $('mensaje'), repaso = $('repaso');
 let mensajes = [], actual = null, urlRepaso = '';
 
@@ -518,7 +500,6 @@ const lamina = (w, h) => { const c = document.createElement('canvas'); c.width =
 function crearEscena() {
   const cuadro = encuadrar(ANCHO, ALTO), lado = cuadro.h * cuadro.z;
   const total = lamina(ANCHO, ALTO), c = total.getContext('2d', { alpha: false });
-  const hoja = lamina(1300, 743), ch = hoja.getContext('2d');           // la puerta en movimiento
   const marco = lamina(ANCHO, ALTO), cm = marco.getContext('2d');       // la nevera abierta, que no cambia
   const persona = lamina(Math.round(.158 * 1.75 * lado), Math.round(.396 * lado)), cp = persona.getContext('2d');
   const { width: w, height: h } = persona;
@@ -543,18 +524,125 @@ function crearEscena() {
       if (g === 0) return poner(c, cerradaImg, sitio);
       c.drawImage(persona, sitio.x + .421 * 1.75 * alto, sitio.y + .159 * alto, .158 * 1.75 * alto, .396 * alto);
       if (g === ABIERTA) return c.drawImage(marco, 0, 0);
-      mezclar(ch, g);
-      poner(c, hoja, sitio);
+      poner(c, fotoDe(g), sitio);
     }
   };
 }
 
-function grabar() {
-  // H.264 se ve en cualquier correo; WebM queda para los navegadores que no lo graban
-  const tipo = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
-  const trozos = [];
+// ---------- el archivo de video ----------
+// Abrir y cerrar cambia toda la imagen y pide mucho caudal; hablando, la nevera está quieta y basta con poco.
+// Con este reparto se ve limpio y un mensaje de 2 minutos ocupa menos de 18 MB
+const CAUDAL = { puerta: 8e6, quieta: 9e5, voz: 96e3 };
+const ajuste = bitrate => ({ codec: 'avc1.42E01F', width: ANCHO, height: ALTO, framerate: 30, bitrate, avc: { format: 'avc' },
+  hardwareAcceleration: 'prefer-software' });   // el codificador del navegador admite cambiar de caudal a mitad
+
+async function codecDeVoz(sampleRate) {
+  if (!window.VideoEncoder || !window.AudioEncoder || !window.AudioWorkletNode) return null;
+  try {
+    if (!(await VideoEncoder.isConfigSupported(ajuste(CAUDAL.puerta))).supported) return null;
+    for (const [codec, muxer] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+      const config = { codec, sampleRate, numberOfChannels: 1, bitrate: CAUDAL.voz };
+      if ((await AudioEncoder.isConfigSupported(config)).supported) return { config, muxer };
+    }
+  } catch { /* queda el grabador del navegador */ }
+  return null;
+}
+
+// Entrega el sonido en bloques de 1024 muestras
+const TOMA = `registerProcessor('toma', class extends AudioWorkletProcessor {
+  constructor() { super(); this.b = new Float32Array(1024); this.n = 0; }
+  process([e]) {
+    if (e[0]) this.b.set(e[0], this.n); else this.b.fill(0, this.n, this.n + 128);
+    if ((this.n += 128) === 1024) { this.port.postMessage(this.b); this.n = 0; }
+    return true;
+  }
+})`;
+let toma = null;
+// Va en una dirección data: porque, con la página abierta como archivo, Chrome no acepta aquí una blob:
+const cargarToma = () => toma ??= audio.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(TOMA)).catch(e => { toma = null; throw e; });
+
+// Las dos maneras de crear el archivo tienen las mismas funciones: cuadro(ms, seMueve), cerrar() y soltar()
+async function abrirArchivo(lienzo, sonido, alFallar) {
+  const voz = await codecDeVoz(audio.sampleRate);
+  try {
+    if (voz) { await cargarToma(); return archivoPropio(lienzo, sonido, voz, alFallar); }
+  } catch { /* queda el grabador del navegador */ }
+  return archivoDelNavegador(lienzo, sonido, alFallar);
+}
+
+function archivoPropio(lienzo, sonido, { config, muxer }, alFallar) {
+  const { sampleRate } = config;
+  const salida = new Mp4.Muxer({ target: new Mp4.ArrayBufferTarget(), fastStart: 'in-memory',
+    video: { codec: 'avc', width: ANCHO, height: ALTO }, audio: { codec: muxer, sampleRate, numberOfChannels: 1 } });
+  const imagen = new VideoEncoder({ output: (c, m) => salida.addVideoChunk(c, m), error: alFallar });
+  const voz = new AudioEncoder({ output: (c, m) => salida.addAudioChunk(c, m), error: alFallar });
+  let caudal = 0, clave = -Infinity, muestras = 0;
+  const t0 = performance.now();                 // la pista de imagen empieza en 0 con el primer cuadro
+  voz.configure(config);
+  const oir = data => {
+    if (voz.state !== 'configured') return;
+    const d = new AudioData({ format: 'f32-planar', sampleRate, numberOfChannels: 1, numberOfFrames: data.length,
+      timestamp: Math.round(muestras / sampleRate * 1e6), data });
+    muestras += data.length;
+    voz.encode(d); d.close();
+  };
+  const nodo = new AudioWorkletNode(audio, 'toma', { channelCount: 1, channelCountMode: 'explicit' });
+  nodo.port.onmessage = ({ data }) => {
+    // El sonido tarda un poco en arrancar: ese hueco se rellena con silencio para que no se adelante a la imagen
+    if (!muestras) {
+      const hueco = Math.round((performance.now() - t0) / 1000 * sampleRate) - data.length;
+      if (hueco > 0) oir(new Float32Array(hueco));
+    }
+    oir(data);
+  };
+  sonido.connect(nodo).connect(audio.destination);   // sale en silencio; sin destino, algunos navegadores no lo procesan
+  const callar = () => { nodo.port.onmessage = null; sonido.disconnect(); nodo.disconnect(); };
+  return {
+    cuadro(ms, seMueve) {
+      if (imagen.state === 'closed' || imagen.encodeQueueSize > 10) return;   // en un equipo lento, mejor saltarse un cuadro
+      const nuevo = seMueve ? CAUDAL.puerta : CAUDAL.quieta;
+      if (nuevo !== caudal) imagen.configure(ajuste(caudal = nuevo));
+      const f = new VideoFrame(lienzo, { timestamp: clave < 0 ? 0 : Math.round(ms * 1000), duration: 33333 }), keyFrame = ms - clave > 20000;
+      if (keyFrame) clave = ms;
+      imagen.encode(f, { keyFrame }); f.close();
+    },
+    async cerrar() {
+      callar();
+      // Si un codificador ha fallado, se guarda lo que llegó a salir de él
+      await Promise.allSettled([imagen, voz].map(async c => c.flush()));
+      salida.finalize();
+      return new Blob([salida.target.buffer], { type: 'video/mp4' });
+    },
+    soltar() { callar(); for (const c of [imagen, voz]) if (c.state !== 'closed') c.close(); }
+  };
+}
+
+function archivoDelNavegador(lienzo, sonido, alFallar) {
+  // H.264 se ve en cualquier aparato; WebM queda para los navegadores que no lo graban
+  const mimeType = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const destino = audio.createMediaStreamDestination(), trozos = [];
+  sonido.connect(destino);
+  const flujo = new MediaStream([...lienzo.captureStream(30).getVideoTracks(), ...destino.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(flujo, { mimeType, videoBitsPerSecond: 1e6, audioBitsPerSecond: 64e3 });
+  rec.ondataavailable = e => e.data.size && trozos.push(e.data);
+  rec.onerror = alFallar;
+  const fin = new Promise(ok => { rec.onstop = ok; });
+  rec.start(1000);
+  return {
+    cuadro() {},                                // captureStream ya mira el lienzo
+    async cerrar() {
+      if (rec.state !== 'inactive') rec.stop();
+      await fin;
+      return new Blob(trozos, { type: rec.mimeType.split(';')[0] });
+    },
+    soltar() { sonido.disconnect(); flujo.getTracks().forEach(p => p.stop()); }
+  };
+}
+
+async function grabar() {
   const g = { angulo: 0, abriendo: true, soltar: [] };
   const limpiar = () => { for (const f of g.soltar.splice(0)) f(); };
+  preparando = true;
   try {
     const dibujo = crearEscena();
     const c = lamina(240, 240), l = Math.min(video.videoWidth, video.videoHeight);
@@ -564,7 +652,7 @@ function grabar() {
     // Sonido del archivo: el micrófono y los golpes de la puerta, que aquí no suenan por los altavoces
     audio ??= new AudioContext();
     audio.resume();
-    const mezcla = audio.createMediaStreamDestination();
+    const mezcla = audio.createGain();
     if (camara.getAudioTracks().length) {
       const voz = audio.createMediaStreamSource(camara);
       voz.connect(mezcla);
@@ -573,26 +661,28 @@ function grabar() {
     }
 
     dibujo.mirar(); dibujo.pintar(0);
-    const flujo = new MediaStream([...dibujo.total.captureStream(30).getVideoTracks(), ...mezcla.stream.getAudioTracks()]);
-    g.soltar.push(() => flujo.getTracks().forEach(p => p.stop()));
-    const rec = g.rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 1e6, audioBitsPerSecond: 64e3 });
-    rec.ondataavailable = e => e.data.size && trozos.push(e.data);
-    rec.onstop = () => {
-      if (grabacion === g) grabacion = null;
-      if (cerrando === g) cerrando = null;
+    const archivo = await abrirArchivo(dibujo.total, mezcla, () => { if (grabacion === g) pararGrabacion(); });
+    g.soltar.push(archivo.soltar);
+    if (!camara) return limpiar();              // la puerta se cerró mientras se preparaba
+
+    const acabar = async () => {
+      ritmo.terminate();
+      try {
+        const blob = await archivo.cerrar();
+        if (!blob.size) throw 0;
+        guardarMensaje(blob, (performance.now() - t0) / 1000, g.mini);
+      } catch { decir('No he podido guardar el mensaje. Vuelve a grabarlo.'); }
+      cerrando = null;
       limpiar();
       pintar();
-      if (trozos.length) guardarMensaje(new Blob(trozos, { type: rec.mimeType.split(';')[0] }), (performance.now() - t0) / 1000, g.mini);
     };
-    rec.onerror = pararGrabacion;
-
     const t0 = performance.now();
     const cuadro = () => {
       const t = performance.now();
       if (g.fin) {
         const p = Math.min(1, (t - g.fin) / GIRO);
         g.angulo = recorrido(g.desde, 0, p);
-        if (t - g.fin > GIRO + QUIETA && rec.state !== 'inactive') rec.stop();
+        if (t - g.fin > GIRO + QUIETA && !g.acabado) { g.acabado = true; acabar(); }
       } else {
         dibujo.mirar();
         g.angulo = recorrido(0, ABIERTA, Math.min(1, Math.max(0, (t - t0 - QUIETA) / GIRO)));
@@ -602,20 +692,20 @@ function grabar() {
         if (s >= MAXIMO) pararGrabacion();
       }
       dibujo.pintar(g.angulo);
+      if (!g.acabado) archivo.cuadro(t - t0, !!g.fin || g.abriendo);
     };
     // El ritmo lo marca un worker: los relojes de la página se frenan si se cambia de pestaña
     const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 30)'], { type: 'text/javascript' }));
     const ritmo = new Worker(url);
     g.soltar.push(() => { ritmo.terminate(); URL.revokeObjectURL(url); });
     ritmo.onmessage = cuadro;
-    rec.start(1000);
     sonar(true, mezcla, QUIETA / 1000);
     g.golpe = () => sonar(false, mezcla, GIRO * .8 / 1000);
     grabacion = g;
   } catch {
     limpiar();
     return decir('Este navegador no me deja grabar video.');
-  }
+  } finally { preparando = false; }
   $('reloj').textContent = minutos(0);
   $('grabar').classList.add('graba');
   $('grabar').setAttribute('aria-label', 'Terminar la grabación');
@@ -636,7 +726,7 @@ function pararGrabacion() {
   $('grabar').setAttribute('aria-label', 'Grabar un mensaje');
   pintar();
 }
-$('grabar').onclick = () => grabacion ? pararGrabacion() : listas.then(() => { if (camara && !grabacion && !cerrando) grabar(); });
+$('grabar').onclick = () => grabacion ? pararGrabacion() : listas.then(() => { if (camara && !grabacion && !cerrando && !preparando) grabar(); });
 
 async function guardarMensaje(blob, segundos, mini) {
   const m = { id: Date.now(), blob, segundos, mini };
@@ -654,7 +744,7 @@ function colgar() {
   caja.replaceChildren(...ver.map((m, i) => {
     const b = document.createElement('button'), im = new Image();
     b.type = 'button'; im.src = m.mini; im.alt = '';
-    b.setAttribute('aria-label', `Mensaje sin enviar de ${minutos(m.segundos)}`);
+    b.setAttribute('aria-label', `Mensaje de ${minutos(m.segundos)}`);
     b.append(im, i === 0 && resto ? `+${resto}` : minutos(m.segundos));
     b.onclick = () => verMensaje(m);
     return b;
@@ -666,64 +756,34 @@ const nombre = m => {
   return `mensaje-nevera-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}.${m.blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
 };
 const archivo = m => new File([m.blob], nombre(m), { type: m.blob.type });
-// En móviles y tabletas el menú de compartir adjunta el video solo; en ordenador se descarga y se adjunta a mano
-const conMenu = m => matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [archivo(m)] });
 
 function verMensaje(m) {
   actual = m;
   URL.revokeObjectURL(urlRepaso);
   repaso.src = urlRepaso = URL.createObjectURL(m.blob);
-  const menu = conMenu(m), avisos = [];
-  if (m.blob.size > LIMITE) avisos.push(`Ocupa ${Math.round(m.blob.size / 1e6)} MB y puede que el correo no lo admita. Si falla, graba uno más corto.`);
-  if (m.suelto) avisos.push('No he podido guardarlo en este navegador: envíalo antes de cerrar la página.');
-  $('maviso').textContent = avisos.join(' '); $('maviso').hidden = !avisos.length;
-  $('porMenu').hidden = !menu; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = $('amano').hidden = menu;
-  $('bajar').textContent = 'Descargar al ordenador';
-  try { $('correo').value ||= localStorage.getItem('videonevera-correo') || ''; } catch { /* modo privado */ }
-  paso(false);
+  $('maviso').textContent = m.suelto ? 'No he podido guardarlo en este navegador: descárgalo antes de cerrar la página.' : '';
+  $('maviso').hidden = !m.suelto;
+  $('hecho').textContent = '';
+  // No todos los navegadores de ordenador saben compartir archivos; en esos queda la descarga
+  $('enviar').hidden = !navigator.canShare?.({ files: [archivo(m)] });
   if (!mensaje.open) mensaje.showModal();
 }
-function paso(confirmar, texto = '') {
-  $('envio').hidden = confirmar; $('confirma').hidden = !confirmar;
-  $('luego').parentElement.hidden = confirmar;
-  $('pasos').textContent = texto;
-}
 
-const ASUNTO = 'Te he dejado un mensaje en la nevera', CUERPO = 'Abre el video adjunto para verlo.';
-$('porMenu').onclick = async () => {
-  try {
-    await navigator.share({ files: [archivo(actual)], title: ASUNTO, text: CUERPO });
-  } catch (e) {
-    if (e.name === 'AbortError') return;
-    // Si el menú falla, queda la vía manual
-    $('porMenu').hidden = true; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = $('amano').hidden = false;
-    return;
-  }
-  paso(true, 'Si has elegido tu aplicación de correo, el video ya va adjunto. Yo no puedo ver si el correo ha salido.');
-};
-
-function descargar() {
+// Ni descargarlo ni compartirlo lo borra: sigue en la puerta hasta que la persona quiera
+$('bajar').onclick = () => {
   const a = document.createElement('a');
   a.href = urlRepaso; a.download = nombre(actual); a.click();
-  actual.bajado = true;
-}
-// Descargarlo no lo borra: sigue en la puerta hasta que la persona quiera
-$('bajar').onclick = () => { descargar(); $('bajar').textContent = 'Descargado. Descargar otra vez'; };
-
-function porOrdenador(abrir) {
-  const c = $('correo');
-  if (!c.reportValidity()) return;
-  try { localStorage.setItem('videonevera-correo', c.value); } catch { /* modo privado */ }
-  if (!actual.bajado) descargar();
-  abrir(encodeURIComponent(c.value.trim()), encodeURIComponent(ASUNTO), encodeURIComponent(CUERPO));
-  paso(true, `He abierto un correo ya escrito. Falta adjuntar el video: arrastra ${nombre(actual)} desde tu carpeta de descargas hasta el correo y envíalo. Esa copia tendrás que borrarla tú.`);
-}
-$('porCorreo').onclick = () => porOrdenador((para, asunto, cuerpo) => {
-  const a = document.createElement('a'); a.href = `mailto:${para}?subject=${asunto}&body=${cuerpo}`; a.click();
-});
-$('porGmail').onclick = () => porOrdenador((para, asunto, cuerpo) =>
-  open(`https://mail.google.com/mail/?view=cm&fs=1&to=${para}&su=${asunto}&body=${cuerpo}`, '_blank', 'noopener'));
-$('envio').onsubmit = e => { e.preventDefault(); };
+  $('hecho').textContent = 'Está en tu carpeta de descargas. Si ya no lo quieres en la puerta, bórralo.';
+};
+$('enviar').onclick = async () => {
+  const m = actual;
+  try {
+    await navigator.share({ files: [archivo(m)], title: 'Te he dejado un mensaje en la nevera' });
+    if (actual === m) $('hecho').textContent = 'Compartido. Si ya no lo quieres en la puerta, bórralo.';
+  } catch (e) {
+    if (e.name !== 'AbortError' && actual === m) $('hecho').textContent = 'No he podido abrir el menú de compartir. Descárgalo y mándalo tú.';
+  }
+};
 
 async function quitar() {
   const m = actual;
@@ -738,12 +798,11 @@ async function quitar() {
   colgar();
   mensaje.close();
 }
-$('enviado').onclick = quitar;
-$('aunNo').onclick = () => paso(false);
 $('luego').onclick = () => mensaje.close();
 $('borrar').onclick = quitar;
 mensaje.onclose = () => { repaso.pause(); repaso.removeAttribute('src'); repaso.load(); URL.revokeObjectURL(urlRepaso); actual = null; };
 addEventListener('beforeunload', e => { if (grabacion || cerrando || mensajes.some(m => m.suelto)) e.preventDefault(); });
+try { localStorage.removeItem('videonevera-correo'); } catch { /* modo privado */ }   // versiones anteriores guardaban aquí una dirección
 conBD('readonly', t => t.getAll()).then(v => { mensajes = [...v, ...mensajes]; colgar(); }).catch(() => {});
 
 function nuevaLlave() {

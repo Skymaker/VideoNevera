@@ -11,6 +11,6 @@ panel = p.crop((round(.421 * w), round(.159 * h), round(.579 * w), round(.36 * h
 s = (aqui / 'plantilla.html').read_text()
 g = sorted(int(f.stem) for f in k.iterdir() if f.stem.isdigit())[1:-1]
 icono = 'data:image/svg+xml,' + urllib.parse.quote((aqui / 'icono.svg').read_text().replace('\n', ''), safe=" =:/'()#,").replace('#', '%23')
-for a, b in {'%%ICONO%%': icono, '%%TRYSTERO%%': (aqui / 'trystero.min.js').read_text(), '%%K0%%': uri(ab(0).convert('RGB'), 84), '%%K112%%': uri(ab(112), 84), '%%PANEL%%': uri(panel, 80),
+for a, b in {'%%ICONO%%': icono, '%%TRYSTERO%%': (aqui / 'trystero.min.js').read_text(), '%%MP4%%': (aqui / 'mp4-muxer.min.js').read_text(), '%%K0%%': uri(ab(0).convert('RGB'), 84), '%%K112%%': uri(ab(112), 84), '%%PANEL%%': uri(panel, 80),
              '%%FRAMES%%': json.dumps([[a, uri(ab(a), 70)] for a in g])}.items(): s = s.replace(a, b)
 pathlib.Path(sys.argv[2]).write_text(s); print(len(s) // 1024, 'KB en total')
