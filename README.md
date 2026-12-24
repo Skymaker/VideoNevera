@@ -42,6 +42,8 @@ La escena 3D está en `fuente/nevera3d.py` (Blender como módulo: `pip install b
 python fuente/nevera3d.py 40.png --ang 40 --w 1300 --spp 24 --fuente fuente/fredoka.ttf --mano fuente/caveat.ttf
 ```
 
+Los mensajes grabados no llevan la nota de la puerta. Sus trozos de puerta limpia están en `fuente/fotogramas/sin-nota` y salen del mismo comando con `--sin-nota`.
+
 `fuente/trystero.min.js` es Trystero 0.27.0 empaquetado con esbuild a partir de `trystero-entrada.js`. `fuente/mp4-muxer.min.js` es mp4-muxer 5.2.2, empaquetado igual (`--global-name=Mp4 --format=iife`) a partir de `mp4-muxer-entrada.js`: escribe el archivo de los mensajes, con más calidad mientras se mueve la puerta. Los navegadores sin WebCodecs usan su propio grabador, con menos calidad.
 
 ## Licencias

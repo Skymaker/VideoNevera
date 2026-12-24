@@ -183,7 +183,9 @@ otra.style.pointerEvents = 'auto';
 const ABIERTA = 112;
 const FOTOS = %%FRAMES%%;
 const fotos = [[0, cerradaImg], ...FOTOS.map(([g, src]) => { const i = new Image(); i.src = src; return [g, i]; }), [ABIERTA, abiertaImg]];
-const listas = Promise.all(fotos.map(([, i]) => i.decode().catch(() => {})));
+// Trozos de puerta sin la nota «Abre la puerta…», para los mensajes grabados: [grados, x, y, ancho, alto, imagen], en fracciones de la escena
+const LIMPIA = new Map(%%LIMPIA%%.map(([g, x, y, w, h, src]) => { const imagen = new Image(); imagen.src = src; return [g, { x, y, w, h, imagen }]; }));
+const listas = Promise.all([...fotos.map(f => f[1]), ...[...LIMPIA.values()].map(t => t.imagen)].map(i => i.decode().catch(() => {})));
 const ctx = lienzo.getContext('2d');
 const calma = matchMedia('(prefers-reduced-motion:reduce)');
 let agarre = null, abierta = false, angulo = 0, camara = null, intento = 0, audio = null, anima = 0, vista;
@@ -221,11 +223,11 @@ function girar(g) {
   abiertaImg.classList.toggle('ver', g === ABIERTA);
   if (g === 0 || g === ABIERTA) return;
   ctx.globalCompositeOperation = 'copy';
-  ctx.drawImage(fotoDe(g), 0, 0, 1300, 743);
+  ctx.drawImage(fotoDe(g)[1], 0, 0, 1300, 743);
 }
 
 // El fotograma más cercano. Mezclar dos vecinos suaviza el giro, pero deja una puerta fantasma
-const fotoDe = g => fotos.reduce((a, b) => Math.abs(b[0] - g) < Math.abs(a[0] - g) ? b : a)[1];
+const fotoDe = g => fotos.reduce((a, b) => Math.abs(b[0] - g) < Math.abs(a[0] - g) ? b : a);
 
 // La puerta se abre de un tirón y se cierra acompañada
 const recorrido = (desde, hasta, p) => p === 1 ? hasta : desde + (hasta - desde) * (hasta ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p));
@@ -520,11 +522,12 @@ function crearEscena() {
       cp.fillStyle = luz; cp.fillRect(0, 0, w, 24);
     },
     pintar(g) {
-      const sitio = situar(cuadro, g), alto = cuadro.h * sitio.e;
-      if (g === 0) return poner(c, cerradaImg, sitio);
-      c.drawImage(persona, sitio.x + .421 * 1.75 * alto, sitio.y + .159 * alto, .158 * 1.75 * alto, .396 * alto);
+      const sitio = situar(cuadro, g), alto = cuadro.h * sitio.e, ancho = 1.75 * alto;
+      c.drawImage(persona, sitio.x + .421 * ancho, sitio.y + .159 * alto, .158 * ancho, .396 * alto);
       if (g === ABIERTA) return c.drawImage(marco, 0, 0);
-      poner(c, fotoDe(g), sitio);
+      const [grados, foto] = fotoDe(g), t = LIMPIA.get(grados);
+      poner(c, foto, sitio);
+      if (t) c.drawImage(t.imagen, sitio.x + t.x * ancho, sitio.y + t.y * alto, t.w * ancho, t.h * alto);
     }
   };
 }
