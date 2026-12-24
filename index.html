@@ -51,16 +51,20 @@ video.viva{opacity:1}
 /* Mensajes guardados: fotos con imán en la puerta cerrada */
 #imanes{position:absolute;left:40.9%;width:18.2%;top:56%;display:flex;justify-content:center;gap:4%;transition:opacity .12s}
 #imanes.fuera{opacity:0;visibility:hidden}
-#imanes button{position:relative;width:30%;aspect-ratio:3/3.7;padding:5px 5px 0;border-radius:2px;background:#f4f1e8;box-shadow:0 3px 8px #0008;color:#17333a;display:flex;flex-direction:column;font-size:13px;line-height:1.7;text-align:center}
+#imanes button{position:relative;width:30%;aspect-ratio:3/3.7;padding:0;border-radius:2px;background:none;color:#17333a;font-size:13px;line-height:1.7;text-align:center}
+#imanes span{position:absolute;inset:0;padding:5px 5px 0;border-radius:2px;background:#f4f1e8;box-shadow:0 3px 8px #0008;display:flex;flex-direction:column}
+/* Las de debajo del montón asoman por la izquierda y por abajo, donde no tapan a la foto vecina */
+#imanes .bajo1{transform:translate(-9%,5%) rotate(-9deg)}#imanes .bajo2{transform:translate(-3%,9%) rotate(8deg)}
 #imanes button:nth-child(odd){transform:rotate(-3deg)}#imanes button:nth-child(even){transform:rotate(2.5deg)}
-#imanes button::before{content:"";position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1d6fc4 60%);box-shadow:0 2px 3px #0006}
+#imanes button::before{content:"";z-index:1;position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1d6fc4 60%);box-shadow:0 2px 3px #0006}
 #imanes img{width:100%;flex:1;min-height:0;object-fit:cover;background:#17333a}
 #mensaje{width:min(640px,calc(100vw - 32px))}
 /* El video es vertical: va a la izquierda y lo demás, a su derecha */
-@media(min-width:600px){#mensaje[open]{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px}
+@media(min-width:600px){#mensaje[open]{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;column-gap:24px}
   #mensaje>*{grid-column:2}#mensaje>#repaso{grid-column:1;grid-row:1/-1;margin:0;max-height:calc(100vh - 80px)}}
 #mensaje video{position:static;display:block;opacity:1;height:auto;max-height:42vh;border-radius:10px;background:#000;margin-bottom:14px;object-fit:contain}
 #mensaje [hidden],#mensaje p:empty{display:none}
+#pasar{align-items:center;margin:4px 0 8px!important}#pasar button{width:46px;padding:0;font-size:22px;line-height:1}#pasar button:disabled{opacity:.35;cursor:default}
 #mensaje .principal{background:#17474f;color:#fff}#mensaje #borrar{background:none;color:#a32a1d;text-decoration:underline;padding:0 6px}
 dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #micro{width:50px;padding:0!important;display:grid;place-items:center}
@@ -145,6 +149,7 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
 </dialog>
 <dialog id="mensaje" aria-labelledby="mtitulo">
   <h2 id="mtitulo">Tu mensaje</h2>
+  <div id="pasar" class="fila"><button id="previo" type="button" aria-label="Mensaje anterior">‹</button><span id="cual" role="status"></span><button id="proximo" type="button" aria-label="Mensaje siguiente">›</button></div>
   <video id="repaso" controls playsinline></video>
   <p id="maviso" hidden></p>
   <div class="fila"><button id="bajar" class="principal" type="button">Descargar</button><button id="enviar" type="button">Compartir</button></div>
@@ -749,13 +754,20 @@ async function guardarMensaje(blob, segundos, mini) {
   verMensaje(m);
 }
 
+// Se ven los tres últimos; si hay más, la foto de la izquierda es un montón de tres, sean cuantos sean
 function colgar() {
-  const caja = $('imanes'), ver = mensajes.slice(-3), resto = mensajes.length - ver.length;
-  caja.replaceChildren(...ver.map((m, i) => {
-    const b = document.createElement('button'), im = new Image();
-    b.type = 'button'; im.src = m.mini; im.alt = '';
-    b.setAttribute('aria-label', `Mensaje de ${minutos(m.segundos)}`);
-    b.append(im, i === 0 && resto ? `+${resto}` : minutos(m.segundos));
+  const ver = mensajes.slice(-3), debajo = mensajes.slice(0, -3);
+  $('imanes').replaceChildren(...ver.map((m, i) => {
+    const b = document.createElement('button'), monton = i || !debajo.length ? [] : [debajo.at(-2) ?? debajo[0], debajo.at(-1)];
+    const hoja = (de, clase) => {
+      const h = document.createElement('span'), im = new Image();
+      im.src = de.mini; im.alt = ''; h.className = clase;
+      h.append(im, minutos(de.segundos));
+      return h;
+    };
+    b.type = 'button';
+    b.setAttribute('aria-label', `Mensaje de ${minutos(m.segundos)}` + (monton.length ? `, encima de un montón con ${debajo.length} más` : ''));
+    b.append(...monton.map((d, k) => hoja(d, `bajo${2 - k}`)), hoja(m, ''));
     b.onclick = () => verMensaje(m);
     return b;
   }));
@@ -774,10 +786,18 @@ function verMensaje(m) {
   $('maviso').textContent = m.suelto ? 'No he podido guardarlo en este navegador: descárgalo antes de cerrar la página.' : '';
   $('maviso').hidden = !m.suelto;
   $('hecho').textContent = '';
+  // Con las flechas se llega a todos, también a los de debajo del montón
+  const n = mensajes.indexOf(m);
+  $('pasar').hidden = mensajes.length < 2;
+  $('cual').textContent = `${n + 1} de ${mensajes.length}`;
+  $('previo').disabled = n < 1; $('proximo').disabled = n === mensajes.length - 1;
   // No todos los navegadores de ordenador saben compartir archivos; en esos queda la descarga
   $('enviar').hidden = !navigator.canShare?.({ files: [archivo(m)] });
   if (!mensaje.open) mensaje.showModal();
 }
+
+$('previo').onclick = () => verMensaje(mensajes[mensajes.indexOf(actual) - 1]);
+$('proximo').onclick = () => verMensaje(mensajes[mensajes.indexOf(actual) + 1]);
 
 // Ni descargarlo ni compartirlo lo borra: sigue en la puerta hasta que la persona quiera
 $('bajar').onclick = () => {
