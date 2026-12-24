@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VideoNevera</title>
+<meta name="description" content="Abre la nevera y habla en video con otra persona, de navegador a navegador, o déjale un mensaje grabado.">
+<meta name="theme-color" content="#17474f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='2' width='18' height='27' rx='4' fill='%23c4200f'/%3E%3Cpath d='M9 29h3v2H9zM20 29h3v2h-3z' fill='%23222'/%3E%3Cpath d='M21.500 8v8' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{color-scheme:dark;background:#123238;color:#fff;overflow:hidden;position:relative;
+  font:600 17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+/* Recorta la escena: sin esto los móviles ensanchan la página para que quepa entera */
+#vista{position:absolute;inset:0;overflow:hidden}
+/* La escena mide --h de alto y lo demás va en fracciones de ella; colocar() fija --h y la posición */
+#escena{position:absolute;left:50%;top:0;height:var(--h);width:calc(var(--h)*1.75);transform-origin:0 0;will-change:transform}
+#escena>canvas,#escena>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#escena>img{opacity:0;transition:opacity .14s}#escena>img.ver{opacity:1}
+/* Fondo de la nevera: se ve por el hueco transparente de las imágenes */
+#fondo{position:absolute;left:42.1%;width:15.8%;top:15.9%;height:39.6%;overflow:hidden;display:grid;place-items:center;background:#dfe5e6 url(%%PANEL%%) center/100% 100%}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+#video,#mini{transform:scaleX(-1)}
+video.viva{opacity:1}
+#fondo::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 14px 24px -10px #fff9,inset 0 0 26px #10242a55}
+#aviso{position:relative;padding:0 8% 22%;text-align:center;color:#17333a;font-size:calc(17px/var(--z,1))}
+#aviso p{margin:0 0 .8em;text-wrap:balance}
+#otra{position:relative;z-index:1;min-height:calc(44px/var(--z,1));padding:0 1.1em;border-radius:3em;background:#17474f;color:#fff}
+#puerta{position:absolute;left:39.2%;width:21.6%;top:8.7%;height:77%;touch-action:pan-y;cursor:grab}
+#puerta.abierta{left:26%;width:14.4%;top:3.5%;height:91%}
+#puerta.mano{cursor:grabbing}
+/* Mi imagen durante la llamada: una foto pequeña pegada al fondo */
+#foto{position:absolute;right:5%;top:3.5%;width:27%;aspect-ratio:3/4;border:calc(4px/var(--z,1)) solid #fff;border-radius:3px;overflow:hidden;background:#17333a;transform:rotate(2.5deg);box-shadow:0 3px 9px #0006;z-index:1}
+#foto[hidden]{display:none}
+#pie{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));padding:0 12px;display:grid;justify-items:center;gap:10px;pointer-events:none}
+#pie>*{pointer-events:auto}
+#botones{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;align-items:center}
+#botones button{min-height:50px;padding:0 22px;border-radius:25px;background:#fffffff0;color:#17333a;box-shadow:0 6px 22px #0007;white-space:nowrap}
+#botones button:active{background:#dfe8ea}
+#botones button[hidden]{display:none}
+#grabar{min-width:50px;padding:0 13px!important;display:flex;align-items:center;justify-content:center;gap:9px;font-variant-numeric:tabular-nums}
+#grabar i{width:22px;height:22px;border-radius:50%;background:#d3271a;flex:none}
+#grabar.graba{background:#c2281a;color:#fff}#grabar.graba i{border-radius:4px;background:#fff;width:16px;height:16px}
+@media(max-width:430px){#botones{gap:8px;font-size:16px}#botones button{padding:0 13px}}
+/* Mensajes sin enviar: fotos con imán en la puerta cerrada */
+#imanes{position:absolute;left:40.9%;width:18.2%;top:56%;display:flex;justify-content:center;gap:4%;transition:opacity .12s}
+#imanes.fuera{opacity:0;visibility:hidden}
+#imanes button{position:relative;width:30%;aspect-ratio:3/3.7;padding:5px 5px 0;border-radius:2px;background:#f4f1e8;box-shadow:0 3px 8px #0008;color:#17333a;display:flex;flex-direction:column;font-size:13px;line-height:1.7;text-align:center}
+#imanes button:nth-child(odd){transform:rotate(-3deg)}#imanes button:nth-child(even){transform:rotate(2.5deg)}
+#imanes button::before{content:"";position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1d6fc4 60%);box-shadow:0 2px 3px #0006}
+#imanes img{width:100%;flex:1;min-height:0;object-fit:cover;background:#17333a}
+#mensaje video{position:static;display:block;opacity:1;height:auto;max-height:42vh;border-radius:10px;background:#000;margin-bottom:14px;object-fit:contain}
+#mensaje label{display:block;margin-bottom:12px}#mensaje label[hidden],#mensaje form[hidden],#mensaje div[hidden],#mensaje p[hidden]{display:none}
+#mensaje .principal{background:#17474f;color:#fff}#mensaje #borrar{background:none;color:#a32a1d;text-decoration:underline;padding:0 6px}
+dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
+#micro{width:50px;padding:0!important;display:grid;place-items:center}
+#micro[aria-pressed=true]{background:#c2281a;color:#fff}#micro[aria-pressed=false] .tacha{display:none}
+#estado{margin:0;max-width:440px;padding:9px 16px;border-radius:18px;background:#0b2227e6;color:#fff;font-size:15px;font-weight:500;text-align:center;text-wrap:balance}
+#estado:empty{display:none}
+#estado.llama{background:#ffd23f;color:#17333a;font-weight:600}
+dialog{width:min(430px,calc(100vw - 32px));border:0;border-radius:18px;padding:24px;background:#fff;color:#17333a;font-weight:400;font-size:16px;box-shadow:0 20px 70px #000a}
+dialog::backdrop{background:#06181dbb}
+dialog h2{margin:0 0 8px;font-size:22px;line-height:1.15}dialog p{margin:0 0 14px}
+dialog input{width:100%;min-height:46px;padding:0 12px;font:inherit;border:1px solid #8aa3a9;border-radius:10px;background:#f3f7f8;color:#17333a;-webkit-user-select:text;user-select:text}
+dialog button{min-height:46px;padding:0 18px;border-radius:23px;background:#e3ebed;color:#17333a;font-weight:600}
+dialog .fila{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}dialog #copiar{background:#17474f;color:#fff}
+dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialog small[hidden]{display:none}
+#cambiar{background:none!important;padding:0!important;min-height:44px;color:#a32a1d!important;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<h1>VideoNevera</h1>
+<main id="vista"><div id="escena">
+  <div id="fondo"><video id="video" autoplay playsinline muted aria-label="Tu cámara"></video>
+    <video id="otroVideo" autoplay playsinline aria-label="La otra persona"></video>
+    <div id="foto" hidden><video id="mini" class="viva" autoplay playsinline muted aria-label="Tu cámara"></video></div></div>
+  <canvas id="lienzo" width="1300" height="743" aria-hidden="true"></canvas>
+  <img id="abiertaImg" alt="" src="%%K112%%">
+  <img id="cerradaImg" class="ver" alt="Una nevera roja en una cocina. Una nota en la puerta dice: abre la puerta y se encenderán la luz y tu cámara." src="%%K0%%">
+  <div id="puerta"></div>
+  <div id="imanes"></div>
+</div></main>
+<div id="pie">
+  <p id="estado" role="status"></p>
+  <div id="botones">
+    <button id="invitar" type="button">Invitar</button>
+    <button id="mando" type="button" aria-expanded="false">Abrir la nevera</button>
+    <button id="grabar" type="button" aria-label="Grabar un mensaje" hidden><i></i><span id="reloj"></span></button>
+    <button id="micro" type="button" aria-pressed="false" aria-label="Silenciar mi micrófono" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="tacha" d="M4 3l16 18"/></svg></button>
+  </div>
+</div>
+<dialog id="dialogo" aria-labelledby="dtitulo">
+  <h2 id="dtitulo">Invita a una persona</h2>
+  <p>Mándale este enlace. Cuando los dos abráis la nevera, os veréis.</p>
+  <input id="enlace" readonly aria-label="Enlace de invitación">
+  <div class="fila"><button id="copiar" type="button">Copiar enlace</button><button id="compartir" type="button" hidden>Compartir</button><button id="listo" type="button">Cerrar</button></div>
+  <small id="local" hidden>Has abierto la página como archivo de tu ordenador, así que este enlace solo funciona en este mismo ordenador. Servirá para otras personas cuando la página esté publicada.</small>
+  <small>Quien tenga el enlace puede entrar, y solo caben dos personas a la vez.</small>
+  <button id="cambiar" type="button">Cambiar la cerradura: el enlace anterior dejará de servir</button>
+</dialog>
+<dialog id="mensaje" aria-labelledby="mtitulo">
+  <h2 id="mtitulo">Tu mensaje</h2>
+  <video id="repaso" controls playsinline></video>
+  <p id="maviso" hidden></p>
+  <form id="envio">
+    <label id="para">Correo de la otra persona <input id="correo" type="email" autocomplete="email" placeholder="nombre@ejemplo.com"></label>
+    <div class="fila">
+      <button id="porMenu" class="principal" type="button">Enviar por correo</button>
+      <button id="porCorreo" class="principal" type="button">Abrir mi programa de correo</button>
+      <button id="porGmail" type="button">Abrir Gmail</button>
+    </div>
+  </form>
+  <div id="confirma" hidden>
+    <p id="pasos"></p>
+    <p><b>¿Ya lo has enviado?</b></p>
+    <div class="fila"><button id="enviado" class="principal" type="button">Sí, borrar el mensaje</button><button id="aunNo" type="button">Todavía no</button></div>
+  </div>
+  <div class="fila" style="margin-bottom:0"><button id="luego" type="button">Dejarlo en la puerta</button><button id="borrar" type="button">Borrar sin enviar</button></div>
+</dialog>
+<script>%%TRYSTERO%%</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const escena = $('escena'), puerta = $('puerta'), mando = $('mando'), video = $('video'), lienzo = $('lienzo');
+const cerradaImg = $('cerradaImg'), abiertaImg = $('abiertaImg');
+// El aviso va por encima de las imágenes para que el botón se pueda pulsar
+$('puerta').insertAdjacentHTML('beforebegin', '<div id="hueco"><div id="aviso"><p id="texto" role="status"></p><button id="otra" type="button" hidden>Volver a intentar</button></div></div>');
+const hueco = $('hueco'), texto = $('texto'), otra = $('otra');
+hueco.style.cssText = 'position:absolute;left:42.1%;width:15.8%;top:15.9%;height:39.6%;display:grid;place-items:center;pointer-events:none';
+otra.style.pointerEvents = 'auto';
+
+// Fotogramas renderizados de la puerta: [grados, imagen]
+const ABIERTA = 112;
+const FOTOS = %%FRAMES%%;
+const fotos = [[0, cerradaImg], ...FOTOS.map(([g, src]) => { const i = new Image(); i.src = src; return [g, i]; }), [ABIERTA, abiertaImg]];
+const listas = Promise.all(fotos.map(([, i]) => i.decode().catch(() => {})));
+const ctx = lienzo.getContext('2d');
+const calma = matchMedia('(prefers-reduced-motion:reduce)');
+let agarre = null, abierta = false, angulo = 0, camara = null, intento = 0, audio = null, anima = 0, vista;
+
+function colocar() {
+  const { clientWidth: W, clientHeight: H } = $('vista');
+  const h = Math.max(H, Math.min(1.12 * H, 2.42 * W), Math.min(W / 1.75, 1.28 * H));
+  // Al abrir, la vista se acerca hasta que el fondo de la nevera ocupa buena parte de la pantalla
+  const z = Math.max(1, Math.min(.60 * H / (.391 * h), .84 * W / (.271 * h)));
+  vista = { W, H, h, z };
+  document.documentElement.style.setProperty('--h', h + 'px');
+  document.documentElement.style.setProperty('--z', z);
+  girar(angulo);
+}
+
+function girar(g) {
+  angulo = g;
+  $('imanes').classList.toggle('fuera', g > 0);
+  const { W, H, h, z } = vista, p = g / ABIERTA, s = p * p * (3 - 2 * p), e = 1 + (z - 1) * s;
+  const y0 = -(h - H) * .35, y1 = Math.max(H - h * z, Math.min(0, .44 * H - .357 * h * z));
+  escena.style.transform = `translate(${-.875 * h * e}px,${y0 + (y1 - y0) * s}px) scale(${e})`;
+  cerradaImg.classList.toggle('ver', g === 0);
+  abiertaImg.classList.toggle('ver', g === ABIERTA);
+  if (g === 0 || g === ABIERTA) return;
+  let k = fotos.findIndex(f => f[0] > g);
+  const [ga, a] = fotos[k - 1], [gb, b] = fotos[k];
+  let t = (g - ga) / (gb - ga);
+  if (agarre) t = Math.round(t);   // con la puerta en la mano, el fotograma más cercano y nítido
+  // Si se mueve sola, mezcla de los dos fotogramas vecinos, respetando la transparencia
+  ctx.globalCompositeOperation = 'copy'; ctx.globalAlpha = 1 - t; ctx.drawImage(a, 0, 0, 1300, 743);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = t; ctx.drawImage(b, 0, 0, 1300, 743);
+}
+
+async function mover(hasta) {
+  const este = ++anima;
+  await listas;
+  if (este !== anima) return;
+  if (calma.matches) return girar(hasta);
+  const desde = angulo, dura = 250 + 750 * Math.abs(hasta - desde) / ABIERTA, t0 = performance.now();
+  requestAnimationFrame(function paso(t) {
+    if (este !== anima) return;
+    const p = Math.min(1, Math.max(0, (t - t0) / dura)), s = hasta ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p);
+    girar(p === 1 ? hasta : desde + (hasta - desde) * s);
+    if (p < 1) requestAnimationFrame(paso);
+  });
+}
+
+// Golpe sordo de la puerta, sintetizado para no depender de archivos
+function sonar(abre) {
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    const t = audio.currentTime + (abre ? 0 : .8), o = audio.createOscillator(), v = audio.createGain();
+    o.frequency.setValueAtTime(abre ? 170 : 110, t);
+    o.frequency.exponentialRampToValueAtTime(abre ? 90 : 42, t + .16);
+    v.gain.setValueAtTime(.0001, t);
+    v.gain.exponentialRampToValueAtTime(abre ? .12 : .35, t + .012);
+    v.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    o.connect(v).connect(audio.destination);
+    o.start(t); o.stop(t + .22);
+  } catch { /* sin sonido la nevera funciona igual */ }
+}
+
+// Dos golpes en la puerta cuando la otra persona abre la suya
+function golpear() {
+  if (audio?.state !== 'running') return;
+  for (const d of [0, .22]) {
+    const t = audio.currentTime + d, o = audio.createOscillator(), v = audio.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(120, t + .09);
+    v.gain.setValueAtTime(.3, t); v.gain.exponentialRampToValueAtTime(.0001, t + .12);
+    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + .13);
+  }
+}
+
+function poner(abre) {
+  const cambia = abre !== abierta;
+  abierta = abre;
+  mover(abre ? ABIERTA : 0);
+  puerta.classList.toggle('abierta', abre);
+  mando.textContent = abre ? 'Cerrar la nevera' : 'Abrir la nevera';
+  mando.setAttribute('aria-expanded', abre);
+  if (!cambia) return;
+  sonar(abre);
+  abre ? encender() : apagar();
+  avisarPuerta();
+}
+
+function decir(mensaje, reintentar = false) {
+  texto.textContent = mensaje;
+  otra.hidden = !reintentar;
+}
+
+const fallos = {
+  NotAllowedError: 'No tengo permiso para usar la cámara. Actívalo en los ajustes de esta página en tu navegador.',
+  NotFoundError: 'No encuentro ninguna cámara en este dispositivo.',
+  NotReadableError: 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.'
+};
+
+async function encender() {
+  const este = ++intento;
+  if (!navigator.mediaDevices?.getUserMedia)
+    return decir('El navegador solo deja usar la cámara si la página se abre con HTTPS.');
+  decir('Encendiendo la cámara…');
+  let flujo;
+  try {
+    const video = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+    try {
+      flujo = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+    } catch (e) {
+      if (e.name !== 'NotFoundError' && e.name !== 'NotReadableError' || este !== intento) throw e;
+      flujo = await navigator.mediaDevices.getUserMedia({ video });   // sin micrófono, al menos la imagen
+    }
+  } catch (e) {
+    if (este === intento) decir(fallos[e.name] || 'No he podido encender la cámara.', true);
+    return;
+  }
+  // La puerta pudo cerrarse mientras el navegador pedía permiso
+  if (este !== intento) return flujo.getTracks().forEach(p => p.stop());
+  camara = flujo;
+  flujo.getVideoTracks()[0].onended = () => { if (este === intento) { apagar(); decir('La cámara se ha desconectado.', true); } };
+  for (const p of flujo.getAudioTracks()) p.enabled = !silencio;
+  for (const v of [video, mini]) { v.srcObject = flujo; v.play().catch(() => {}); }
+  decir('');
+  sincronizar();
+}
+
+function apagar() {
+  intento++;
+  pararGrabacion();                             // cerrar la puerta termina y guarda el mensaje
+  const era = camara;
+  camara = null;
+  sincronizar();                                // antes de parar las pistas, para retirarlas de la llamada
+  era?.getTracks().forEach(p => p.stop());
+  video.srcObject = mini.srcObject = null;
+  decir('');
+}
+
+// ---------- la otra nevera ----------
+const estado = $('estado'), otroVideo = $('otroVideo'), mini = $('mini'), foto = $('foto'), micro = $('micro'), dialogo = $('dialogo');
+let llave = null, invitado = false, sala = null, puertaRemota = null;
+let otro = null;                                // { id, abierta }
+let grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
+
+const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})$/;
+const guardar = v => { try { v ? localStorage.setItem('videonevera', v) : localStorage.removeItem('videonevera'); } catch { /* modo privado */ } };
+const recordar = () => { try { return localStorage.getItem('videonevera'); } catch { return null; } };
+
+function usar(hash) {
+  const m = FORMA.exec(hash || '');
+  if (!m) return false;
+  llave = { sala: m[1], clave: m[2] };
+  guardar(hash);
+  history.replaceState(null, '', hash);
+  return true;
+}
+
+function entrar() {
+  problema = '';
+  // La clave cifra el saludo que pasa por los relés públicos; el video va directo de navegador a navegador
+  const s = sala = Trystero.joinRoom({ appId: 'videonevera', password: llave.clave, maxUsers: 2, identity: 'none', relayConfig: { redundancy: 8, warnOnRelayFailure: false } }, llave.sala);
+  puertaRemota = s.makeAction('puerta');
+  puertaRemota.onMessage((d, { peerId }) => {
+    if (s !== sala || otro?.id !== peerId) return;
+    const abre = d === true, cambia = abre !== otro.abierta;
+    otro.abierta = abre;
+    if (cambia && abre && !abierta) golpear();
+    sincronizar();
+  });
+  s.onPeerJoin(({ peerId }) => {
+    if (s !== sala) return;
+    problema = '';
+    otro = { id: peerId, abierta: false };
+    remoto = enviando = null;
+    const con = s.getPeers()[peerId]?.connection;
+    const mirar = () => { if (s === sala && otro?.id === peerId) recibir(con); };
+    con?.addEventListener('track', mirar);
+    con?.addEventListener('signalingstatechange', mirar);
+    avisarPuerta();
+    pintar();
+  });
+  s.onPeerLeave(({ peerId }) => {
+    if (s !== sala || otro?.id !== peerId) return;
+    otro = remoto = enviando = null;
+    pintar();
+  });
+  s.onError(e => {
+    if (s !== sala || otro) return;
+    if (e.code === 'room-full') problema = 'Esta nevera ya tiene dos personas dentro. Pide otro enlace o espera a que salga una.';
+    else if (e.code === 'peer-connect-failed') problema = 'He encontrado la otra nevera, pero una de las dos redes bloquea la conexión directa. Probad con otra wifi o con datos móviles.';
+    else return;
+    pintar();
+  });
+  setTimeout(revisarRed, 12000);
+  pintar();
+}
+
+// Lo que llega se lee de la propia conexión: si la otra persona quita y vuelve a poner su imagen
+// muy deprisa, los avisos de "flujo nuevo" pueden no saltar
+function recibir(con) {
+  if (con.signalingState === 'closed') return;
+  const pistas = con.getTransceivers().filter(t => /recv/.test(t.currentDirection)).map(t => t.receiver.track);
+  const antes = remoto?.getTracks() ?? [];
+  if (pistas.length === antes.length && pistas.every(p => antes.includes(p))) return;
+  remoto = pistas.length ? new MediaStream(pistas) : null;
+  pintar();
+}
+
+// Sin ningún relé abierto no hay forma de encontrarse
+function revisarRed() {
+  if (!sala || otro) return;
+  const hay = Object.values(Trystero.getRelaySockets()).some(w => w.readyState === 1);
+  const aviso = 'No consigo llegar a la red que pone en contacto las dos neveras. Revisa tu conexión.';
+  if (!hay && !problema) problema = aviso; else if (hay && problema === aviso) problema = '';
+  pintar();
+  setTimeout(revisarRed, 8000);
+}
+
+function avisarPuerta() {
+  if (otro) puertaRemota.send(abierta, { target: otro.id }).catch(() => {});
+}
+
+// Mi imagen solo sale de aquí cuando las dos puertas están abiertas
+function sincronizar() {
+  const debe = camara && otro?.abierta ? camara : null;
+  if (enviando && enviando !== debe) {
+    try { sala.removeStream(enviando, { target: otro?.id }); } catch { /* ya no está */ }
+    enviando = null;
+  }
+  if (debe && !enviando) {
+    enviando = debe;
+    sala.addStream(debe, { target: otro.id }).catch(() => {});
+  }
+  pintar();
+}
+
+function pintar() {
+  const juntos = abierta && otro?.abierta, seVe = juntos && !!remoto?.getVideoTracks().length;
+  if (otroVideo.srcObject !== (seVe ? remoto : null)) {
+    otroVideo.srcObject = seVe ? remoto : null;
+    if (seVe) otroVideo.play().catch(() => {});
+  }
+  otroVideo.classList.toggle('viva', !!seVe);
+  video.classList.toggle('viva', !!camara && !seVe);
+  foto.hidden = !(camara && seVe);
+  micro.hidden = !camara?.getAudioTracks().length;
+  $('grabar').hidden = !grabacion && !(camara && !seVe && window.MediaRecorder);
+  $('invitar').hidden = !!otro || !!grabacion;
+  const llama = !!otro?.abierta && !abierta;
+  estado.classList.toggle('llama', llama);
+  const frase = seVe ? '' : grabacion ? 'Grabando, hasta 2 minutos. Pulsa el botón rojo para terminar.' :
+    problema && !otro ? problema :
+    camara && !otro ? 'Si no hay nadie, deja un mensaje grabado con el botón rojo.' : !llave ? '' :
+    !otro ? (invitado ? 'Buscando la otra nevera…' : 'Esperando a que la otra persona abra tu enlace.') :
+    llama ? '¡La otra nevera está abierta! Abre la tuya para veros.' :
+    juntos ? 'Conectando la imagen…' :
+    abierta ? 'La otra persona está conectada, pero no ha abierto. Espera o déjale un mensaje con el botón rojo.' : 'La otra persona está conectada, con la nevera cerrada.';
+  if (estado.textContent !== frase) estado.textContent = frase;
+  document.title = llama ? '¡Te esperan! · VideoNevera' : 'VideoNevera';
+}
+
+micro.onclick = () => {
+  silencio = !silencio;
+  camara?.getAudioTracks().forEach(p => { p.enabled = !silencio; });
+  micro.setAttribute('aria-pressed', silencio);
+};
+
+// ---------- mensajes grabados ----------
+const MAXIMO = 120;                             // segundos; con este caudal caben en el adjunto de un correo
+const LIMITE = 18e6;                            // un adjunto crece un tercio y casi todos los correos cortan en 25 MB
+const mensaje = $('mensaje'), repaso = $('repaso');
+let mensajes = [], actual = null, urlRepaso = '';
+
+// Base de datos del propio navegador: los mensajes sobreviven a una recarga
+const abrirBD = () => new Promise((ok, mal) => {
+  const q = indexedDB.open('videonevera', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('mensajes', { keyPath: 'id' });
+  q.onsuccess = () => ok(q.result); q.onerror = () => mal(q.error);
+});
+async function conBD(modo, hacer) {
+  const bd = await abrirBD();
+  try {
+    return await new Promise((ok, mal) => {
+      const t = bd.transaction('mensajes', modo), q = hacer(t.objectStore('mensajes'));
+      t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => mal(t.error);
+    });
+  } finally { bd.close(); }
+}
+
+const minutos = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function grabar() {
+  // H.264 se ve en cualquier correo; WebM queda para los navegadores que no lo graban
+  const tipo = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const trozos = [], t0 = performance.now();
+  let rec;
+  try {
+    // Pistas clonadas: cortar la llamada o la cámara no estropea lo grabado
+    const copia = new MediaStream(camara.getTracks().map(p => p.clone()));
+    rec = new MediaRecorder(copia, { mimeType: tipo, videoBitsPerSecond: 1e6, audioBitsPerSecond: 64e3 });
+    const c = document.createElement('canvas'); c.width = 240; c.height = 240;
+    const l = Math.min(video.videoWidth, video.videoHeight);
+    c.getContext('2d').drawImage(video, (video.videoWidth - l) / 2, (video.videoHeight - l) / 2, l, l, 0, 0, 240, 240);
+    const g = grabacion = { rec, copia, mini: c.toDataURL('image/jpeg', .7), reloj: 0 };
+    rec.ondataavailable = e => e.data.size && trozos.push(e.data);
+    rec.onstop = () => {
+      copia.getTracks().forEach(p => p.stop());
+      const segundos = (g.fin - t0) / 1000;
+      if (trozos.length) guardarMensaje(new Blob(trozos, { type: rec.mimeType.split(';')[0] }), segundos, g.mini);
+    };
+    rec.onerror = pararGrabacion;
+    rec.start(1000);
+    const marcar = () => {
+      const s = (performance.now() - t0) / 1000;
+      $('reloj').textContent = minutos(s);
+      if (s >= MAXIMO) pararGrabacion();
+    };
+    g.reloj = setInterval(marcar, 250);
+    marcar();
+  } catch {
+    grabacion = null;
+    return decir('Este navegador no me deja grabar video.');
+  }
+  $('grabar').classList.add('graba');
+  $('grabar').setAttribute('aria-label', 'Terminar la grabación');
+  pintar();
+}
+
+function pararGrabacion() {
+  if (!grabacion) return;
+  const g = grabacion;
+  grabacion = null;
+  g.fin = performance.now();
+  clearInterval(g.reloj);
+  if (g.rec.state !== 'inactive') g.rec.stop();
+  $('reloj').textContent = '';
+  $('grabar').classList.remove('graba');
+  $('grabar').setAttribute('aria-label', 'Grabar un mensaje');
+  pintar();
+}
+$('grabar').onclick = () => grabacion ? pararGrabacion() : grabar();
+
+async function guardarMensaje(blob, segundos, mini) {
+  const m = { id: Date.now(), blob, segundos, mini };
+  mensajes.push(m);
+  try {
+    await conBD('readwrite', t => t.put(m));
+    navigator.storage?.persist?.().catch(() => {});
+  } catch { m.suelto = true; }
+  colgar();
+  verMensaje(m);
+}
+
+function colgar() {
+  const caja = $('imanes'), ver = mensajes.slice(-3), resto = mensajes.length - ver.length;
+  caja.replaceChildren(...ver.map((m, i) => {
+    const b = document.createElement('button'), im = new Image();
+    b.type = 'button'; im.src = m.mini; im.alt = '';
+    b.setAttribute('aria-label', `Mensaje sin enviar de ${minutos(m.segundos)}`);
+    b.append(im, i === 0 && resto ? `+${resto}` : minutos(m.segundos));
+    b.onclick = () => verMensaje(m);
+    return b;
+  }));
+}
+
+const nombre = m => {
+  const d = new Date(m.id), n = x => String(x).padStart(2, '0');
+  return `mensaje-nevera-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}.${m.blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+};
+const archivo = m => new File([m.blob], nombre(m), { type: m.blob.type });
+// En móviles y tabletas el menú de compartir adjunta el video solo; en ordenador se descarga y se adjunta a mano
+const conMenu = m => matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [archivo(m)] });
+
+function verMensaje(m) {
+  actual = m;
+  URL.revokeObjectURL(urlRepaso);
+  repaso.src = urlRepaso = URL.createObjectURL(m.blob);
+  const menu = conMenu(m), avisos = [];
+  if (m.blob.size > LIMITE) avisos.push(`Ocupa ${Math.round(m.blob.size / 1e6)} MB y puede que el correo no lo admita. Si falla, graba uno más corto.`);
+  if (m.suelto) avisos.push('No he podido guardarlo en este navegador: envíalo antes de cerrar la página.');
+  $('maviso').textContent = avisos.join(' '); $('maviso').hidden = !avisos.length;
+  $('porMenu').hidden = !menu; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = menu;
+  try { $('correo').value ||= localStorage.getItem('videonevera-correo') || ''; } catch { /* modo privado */ }
+  paso(false);
+  if (!mensaje.open) mensaje.showModal();
+}
+function paso(confirmar, texto = '') {
+  $('envio').hidden = confirmar; $('confirma').hidden = !confirmar;
+  $('luego').parentElement.hidden = confirmar;
+  $('pasos').textContent = texto;
+}
+
+const ASUNTO = 'Te he dejado un mensaje en la nevera', CUERPO = 'Abre el video adjunto para verlo.';
+$('porMenu').onclick = async () => {
+  try {
+    await navigator.share({ files: [archivo(actual)], title: ASUNTO, text: CUERPO });
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    // Si el menú falla, queda la vía manual
+    $('porMenu').hidden = true; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = false;
+    return;
+  }
+  paso(true, 'Si has elegido tu aplicación de correo, el video ya va adjunto. Yo no puedo ver si el correo ha salido.');
+};
+
+function porOrdenador(abrir) {
+  const c = $('correo');
+  if (!c.reportValidity()) return;
+  try { localStorage.setItem('videonevera-correo', c.value); } catch { /* modo privado */ }
+  const a = document.createElement('a');
+  a.href = urlRepaso; a.download = nombre(actual); a.click();
+  abrir(encodeURIComponent(c.value.trim()), encodeURIComponent(ASUNTO), encodeURIComponent(CUERPO));
+  paso(true, `He descargado ${nombre(actual)} y he abierto un correo ya escrito. Adjunta el archivo desde tu carpeta de descargas y envíalo. Esa copia tendrás que borrarla tú.`);
+}
+$('porCorreo').onclick = () => porOrdenador((para, asunto, cuerpo) => {
+  const a = document.createElement('a'); a.href = `mailto:${para}?subject=${asunto}&body=${cuerpo}`; a.click();
+});
+$('porGmail').onclick = () => porOrdenador((para, asunto, cuerpo) =>
+  open(`https://mail.google.com/mail/?view=cm&fs=1&to=${para}&su=${asunto}&body=${cuerpo}`, '_blank', 'noopener'));
+$('envio').onsubmit = e => { e.preventDefault(); };
+
+async function quitar() {
+  const m = actual;
+  try {
+    if (!m.suelto) await conBD('readwrite', t => t.delete(m.id));
+  } catch {
+    $('maviso').textContent = 'No he podido borrarlo. Vuelve a intentarlo.'; $('maviso').hidden = false;
+    return;
+  }
+  // La foto solo desaparece cuando el video ya no está guardado
+  mensajes = mensajes.filter(x => x !== m);
+  colgar();
+  mensaje.close();
+}
+$('enviado').onclick = quitar;
+$('aunNo').onclick = () => paso(false);
+$('luego').onclick = () => mensaje.close();
+$('borrar').onclick = quitar;
+mensaje.onclose = () => { repaso.pause(); repaso.removeAttribute('src'); repaso.load(); URL.revokeObjectURL(urlRepaso); actual = null; };
+addEventListener('beforeunload', e => { if (grabacion || mensajes.some(m => m.suelto)) e.preventDefault(); });
+conBD('readonly', t => t.getAll()).then(v => { mensajes = [...v, ...mensajes]; colgar(); }).catch(() => {});
+
+function nuevaLlave() {
+  sala?.leave().catch(() => {});
+  sala = otro = remoto = enviando = null;
+  invitado = false;
+  usar(`#nevera=${azar(12)}.${azar(18)}`);
+  entrar();
+}
+function mostrarEnlace() {
+  $('enlace').value = location.href;
+  $('copiar').textContent = 'Copiar enlace';
+}
+$('invitar').onclick = () => {
+  if (!llave) nuevaLlave();
+  mostrarEnlace();
+  $('local').hidden = location.protocol !== 'file:';
+  $('compartir').hidden = !navigator.share || location.protocol === 'file:';
+  dialogo.showModal();
+};
+$('copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); }
+  catch { $('enlace').select(); document.execCommand('copy'); }
+  $('copiar').textContent = 'Copiado';
+};
+$('compartir').onclick = () => navigator.share({ title: 'VideoNevera', text: 'Abre tu nevera, que te estoy esperando.', url: location.href }).catch(() => {});
+$('listo').onclick = () => dialogo.close();
+$('cambiar').onclick = () => { nuevaLlave(); mostrarEnlace(); };
+
+mando.onclick = () => poner(!abierta);
+otra.onclick = encender;
+
+// Tirar de la puerta con el dedo o el ratón; un toque la abre o la cierra
+puerta.onpointerdown = e => {
+  if (e.button) return;
+  agarre = { x: e.clientX, desde: angulo, movida: false };
+  puerta.setPointerCapture(e.pointerId);
+};
+puerta.onpointermove = e => {
+  if (!agarre) return;
+  const dx = e.clientX - agarre.x;
+  if (Math.abs(dx) > 6 && !agarre.movida) { agarre.movida = true; anima++; puerta.classList.add('mano'); }
+  if (agarre.movida) girar(Math.max(0, Math.min(ABIERTA, agarre.desde - dx / (.38 * vista.h) * 130)));
+};
+puerta.onpointerup = puerta.onpointercancel = e => {
+  if (!agarre) return;
+  const { movida, desde } = agarre;
+  agarre = null;
+  puerta.classList.remove('mano');
+  if (e.type === 'pointercancel') poner(abierta);
+  else if (!movida) poner(!abierta);
+  else poner(desde > ABIERTA / 2 ? angulo > ABIERTA - 25 : angulo > 25);
+};
+
+addEventListener('resize', colocar);
+// Al salir de la página la nevera queda cerrada y la cámara apagada
+addEventListener('pagehide', () => { if (abierta) poner(false); sala?.leave().catch(() => {}); sala = otro = null; });
+addEventListener('pageshow', e => { if (e.persisted && llave && !sala) entrar(); });
+addEventListener('hashchange', () => { if (FORMA.test(location.hash)) location.reload(); });
+colocar();
+// Un enlace de invitación manda; si no lo hay, vuelve la última nevera usada
+const previa = recordar();
+if (usar(location.hash)) invitado = location.hash !== previa;
+else usar(previa);
+llave ? entrar() : pintar();
+}
+</script>
+</body>
+</html>
