@@ -66,7 +66,7 @@ dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #instala img{display:block;width:64px;height:64px;margin-bottom:12px}#instala ol{margin:0 0 14px;padding-left:1.3em}#instala li{margin-bottom:8px}
 #instala [hidden]{display:none}
 #unirse{border-top:1px solid #d3dee0;margin-top:10px;padding-top:16px}#unirse .fila{margin:10px 0 0}
-#red{border-top:1px solid #d3dee0;margin-top:16px}#red summary{min-height:44px;padding-top:12px;cursor:pointer;font-weight:600}#red label{display:block;margin-bottom:10px}#red label[hidden]{display:none}#red .fila{margin:10px 0}#red p{margin-top:6px}
+#red{border-top:1px solid #d3dee0;margin-top:16px}#red summary{min-height:44px;padding-top:12px;cursor:pointer;font-weight:600}#red label{display:block;margin-bottom:10px}#red .fila{margin:10px 0}#red p{margin-top:6px}
 #estado{margin:0;max-width:440px;padding:9px 16px;border-radius:18px;background:#0b2227e6;color:#fff;font-size:15px;font-weight:500;text-align:center;text-wrap:balance}
 #estado:empty{display:none}
 #estado.llama{background:#ffd23f;color:#17333a;font-weight:600}
@@ -78,6 +78,13 @@ dialog button{min-height:46px;padding:0 18px;border-radius:23px;background:#e3eb
 dialog .fila{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}dialog #copiar{background:#17474f;color:#fff}
 dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialog small[hidden]{display:none}
 #cambiar{background:none!important;padding:0!important;min-height:44px;color:#a32a1d!important;text-decoration:underline}
+/* Móviles y tabletas: en lugar de la nevera, un aviso */
+#movil{display:none}
+.movil #vista,.movil #pie,.movil #instalar{display:none}
+.movil #movil{position:absolute;inset:0;overflow:auto;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center}
+#movil img{width:96px;height:96px;margin-bottom:20px}#movil h2{margin:0 0 10px;font-size:26px;line-height:1.15;text-wrap:balance}
+#movil p{margin:0 0 22px;max-width:360px;font-weight:400;text-wrap:balance}
+#movil button{min-height:50px;padding:0 22px;border-radius:25px;background:#fff;color:#17333a}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -103,6 +110,12 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
   </div>
 </div>
 <button id="instalar" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/></svg>Instalar</button>
+<section id="movil">
+  <img alt="" src="%%ICONO%%">
+  <h2>VideoNevera solo funciona en ordenador</h2>
+  <p>Copia el enlace, mándatelo y ábrelo en tu ordenador.</p>
+  <button id="mcopiar" type="button">Copiar el enlace</button>
+</section>
 <dialog id="instala" aria-labelledby="ititulo">
   <img alt="" src="%%ICONO%%">
   <h2 id="ititulo">Instala VideoNevera</h2>
@@ -114,7 +127,7 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
 </dialog>
 <dialog id="dialogo" aria-labelledby="dtitulo">
   <h2 id="dtitulo">Invita a una persona</h2>
-  <p>Mándale este enlace. Cuando los dos abráis la nevera, os veréis.</p>
+  <p>Mándale este enlace. Cuando los dos abráis la nevera, os veréis. Solo funciona en ordenador.</p>
   <input id="enlace" readonly aria-label="Enlace de invitación">
   <div class="fila"><button id="copiar" type="button">Copiar enlace</button><button id="compartir" type="button" hidden>Compartir</button><button id="listo" type="button">Cerrar</button></div>
   <small id="local" hidden>Has abierto la página como archivo de tu ordenador, así que este enlace solo funciona en este mismo ordenador. Servirá para otras personas cuando la página esté publicada.</small>
@@ -130,9 +143,9 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
     <summary>¿La llamada no conecta entre redes distintas?</summary>
     <form id="rele">
       <p id="rexplica">Un servidor de retransmisión (TURN) hace de puente cuando la red bloquea la vía directa. Escribe los datos que te da tu proveedor.</p>
-      <label>Servidor <input id="rservidor" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="turn.ejemplo.com o https://…" required></label>
-      <label id="lusuario">Usuario <input id="rusuario" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <label><span id="lclave">Contraseña</span> <input id="rclave" type="password" autocomplete="off" required></label>
+      <label>Servidor <input id="rservidor" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="turn.ejemplo.com" required></label>
+      <label>Usuario <input id="rusuario" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label>Contraseña <input id="rclave" type="password" autocomplete="off" required></label>
       <small id="raviso" role="status"></small>
       <div class="fila"><button type="submit">Guardar servidor</button><button id="rquitar" type="button" hidden>Quitar</button></div>
       <small>Estos datos van dentro del enlace: los verá quien lo reciba.</small>
@@ -158,9 +171,24 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
   </div>
   <div class="fila" style="margin-bottom:0"><button id="luego" type="button">Dejarlo en la puerta</button><button id="borrar" type="button">Borrar sin enviar</button></div>
 </dialog>
+<script>
+// Solo para ordenador. El iPad se presenta como un Mac con pantalla táctil, y un móvil que pide la
+// «versión de ordenador» se nota en que no tiene ratón. Los portátiles táctiles sí lo tienen
+const enMovil = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ||
+  navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer:fine)').matches;
+if (enMovil) {
+  document.documentElement.classList.add('movil');
+  const b = document.getElementById('mcopiar');
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copiado'; }
+    catch { b.textContent = 'Copia la dirección de la barra del navegador'; }
+  };
+}
+</script>
 <script>%%TRYSTERO%%</script>
 <script>
-{
+if (!enMovil) {
 const $ = id => document.getElementById(id);
 const escena = $('escena'), puerta = $('puerta'), mando = $('mando'), video = $('video'), lienzo = $('lienzo');
 const cerradaImg = $('cerradaImg'), abiertaImg = $('abiertaImg');
@@ -317,7 +345,7 @@ function apagar() {
 const estado = $('estado'), otroVideo = $('otroVideo'), mini = $('mini'), foto = $('foto'), micro = $('micro'), dialogo = $('dialogo');
 let llave = null, invitado = false, sala = null, puertaRemota = null;
 let otro = null;                                // { id, abierta }
-let sinPuente = false, grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
+let grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
 
 const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.([\w-]{8,900}))?$/;   // sala, clave y, si lo hay, servidor de retransmisión
@@ -330,19 +358,8 @@ function leerRele(t) {
   if (!t) return null;
   try {
     const [servidor, usuario, clave] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-    return [servidor, usuario, clave].every(x => typeof x === 'string') && clave && (esPuente(servidor) || usuario && direcciones(servidor)) ? { servidor, usuario, clave } : null;
+    return [servidor, usuario, clave].every(x => typeof x === 'string' && x) && direcciones(servidor) ? { servidor, usuario, clave } : null;
   } catch { return null; }
-}
-// Un puente es una función web que da claves temporales a cambio de un código (carpeta puente/)
-const esPuente = t => /^https:\/\/[a-z0-9.-]+(?:\/[\w./-]*)?$/i.test(t);
-let pedidas = 0;                                // cuándo se pidieron las claves temporales
-async function servidores({ servidor, usuario, clave }) {
-  if (!esPuente(servidor)) return [{ urls: direcciones(servidor), username: usuario, credential: clave }];
-  const r = await fetch(servidor, { headers: { Authorization: `Bearer ${clave}` }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(r.status);
-  pedidas = Date.now();
-  // Los navegadores no pueden usar el puerto 53 y perderían tiempo intentándolo
-  return (await r.json()).iceServers.filter(s => s.username).map(s => ({ ...s, urls: [].concat(s.urls).filter(u => !/:53(\?|$)/.test(u)) }));
 }
 // De "servidor" o "servidor:puerto" a las direcciones que entiende WebRTC; null si no es un servidor
 function direcciones(servidor) {
@@ -364,22 +381,14 @@ function usar(hash) {
   return true;
 }
 
-let turno = 0;
-async function entrar() {
+function entrar() {
   problema = '';
-  const este = ++turno;
-  let turn = null;
-  sinPuente = false;
-  pintar();
-  if (llave.rele) {
-    try { turn = await servidores(llave.rele); }
-    catch { sinPuente = true; }                 // aun así se intenta la vía directa
-    if (este !== turno) return;
-  }
   // La clave cifra el saludo que pasa por los relés públicos; el video va directo de navegador a navegador
   const s = sala = Trystero.joinRoom({ appId: 'videonevera', password: llave.clave, maxUsers: 2, identity: 'none', relayConfig: { redundancy: 8, warnOnRelayFailure: false },
+    // Servidores STUN: solo le dicen a cada navegador cuál es su dirección pública
+    rtcConfig: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] },
     // Solo se usa si la vía directa falla, y lo que pasa por él va cifrado
-    ...turn && { turnConfig: turn } }, llave.sala);
+    ...llave.rele && { turnConfig: [{ urls: direcciones(llave.rele.servidor), username: llave.rele.usuario, credential: llave.rele.clave }] } }, llave.sala);
   puertaRemota = s.makeAction('puerta');
   puertaRemota.onMessage((d, { peerId }) => {
     if (s !== sala || otro?.id !== peerId) return;
@@ -408,8 +417,7 @@ async function entrar() {
   s.onError(e => {
     if (s !== sala || otro) return;
     if (e.code === 'room-full') problema = 'Esta nevera ya tiene dos personas dentro. Pide otro enlace o espera a que salga una.';
-    else if (e.code === 'peer-connect-failed') problema = sinPuente ? 'La red bloquea la conexión directa y el servidor de retransmisión no me ha dado paso. Revisa sus datos en Invitar.' :
-      llave.rele ? 'He encontrado la otra nevera, pero no consigo conectar ni con el servidor de retransmisión. Revisa sus datos en Invitar.' :
+    else if (e.code === 'peer-connect-failed') problema = llave.rele ? 'He encontrado la otra nevera, pero no consigo conectar ni con el servidor de retransmisión. Revisa sus datos en Invitar.' :
       'He encontrado la otra nevera, pero una de las dos redes bloquea la conexión directa. Probad los dos con wifi, o añadid un servidor de retransmisión en Invitar.';
     else return;
     pintar();
@@ -706,19 +714,11 @@ function verRele() {
   const { servidor = '', usuario = '', clave = '' } = llave?.rele || {};
   $('rservidor').value = servidor; $('rusuario').value = usuario; $('rclave').value = clave;
   $('rquitar').hidden = !servidor;
-  verCampos();
 }
-function verCampos() {
-  const p = esPuente($('rservidor').value.trim());
-  $('lusuario').hidden = p; $('rusuario').required = !p;
-  $('lclave').textContent = p ? 'Código' : 'Contraseña';
-}
-$('rservidor').oninput = verCampos;
 $('rele').onsubmit = e => {
   e.preventDefault();
   const datos = ['rservidor', 'rusuario', 'rclave'].map(i => $(i).value.trim());
-  if (esPuente(datos[0])) datos[1] = '';
-  else if (!direcciones(datos[0])) { $('raviso').textContent = 'Eso no parece un servidor. Debería ser como turn.ejemplo.com o turn.ejemplo.com:3478.'; return; }
+  if (!direcciones(datos[0])) { $('raviso').textContent = 'Eso no parece un servidor. Debería ser como turn.ejemplo.com o turn.ejemplo.com:3478.'; return; }
   ponerRele(datos);
   $('raviso').textContent = 'Guardado. El enlace ha cambiado: cópialo y mándaselo otra vez a la otra persona.';
 };
@@ -742,11 +742,8 @@ const suelta = matchMedia('(display-mode:standalone)');
 let oferta = null, instalada = false;           // oferta: el aviso de instalación del propio navegador
 const verInstalar = () => { $('instalar').hidden = !web || instalada || abierta || suelta.matches || !!navigator.standalone; };
 const ua = navigator.userAgent;
-const esIOS = /iPhone|iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-const esSafariMac = !esIOS && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
-const PASOS = esIOS ? ['Pulsa el botón Compartir del navegador. En algunos iPhone está dentro del menú de los tres puntos.', 'Elige «Añadir a pantalla de inicio» y confirma.'] :
-  esSafariMac ? ['Abre el menú Archivo de Safari.', 'Elige «Añadir al Dock» y confirma.'] :
-  /Android/.test(ua) ? ['Abre el menú del navegador, el de los tres puntos.', 'Elige «Instalar aplicación» o «Añadir a pantalla de inicio».'] :
+const esSafariMac = /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
+const PASOS = esSafariMac ? ['Abre el menú Archivo de Safari.', 'Elige «Añadir al Dock» y confirma.'] :
   /Firefox/.test(ua) ? ['Abre esta página con Chrome o Edge.', 'Pulsa otra vez Instalar.'] :
   ['Busca el icono de instalar en la barra de direcciones, o «Instalar VideoNevera» en el menú del navegador.', 'Si ya la tienes instalada, ábrela desde tus aplicaciones.'];
 $('ipasos').replaceChildren(...PASOS.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
@@ -760,7 +757,7 @@ $('instalar').onclick = async () => {
     try { await o.prompt(); return; } catch { /* quedan los pasos a mano */ }
   }
   // En Safari la app instalada no comparte lo guardado en el navegador
-  $('illave').hidden = !llave || !(esIOS || esSafariMac);
+  $('illave').hidden = !llave || !esSafariMac;
   $('icopiar').textContent = 'Copiar el enlace de mi nevera';
   instala.showModal();
 };
@@ -800,12 +797,7 @@ puerta.onpointerup = puerta.onpointercancel = e => {
 
 addEventListener('resize', colocar);
 // Al salir de la página la nevera queda cerrada y la cámara apagada
-addEventListener('pagehide', () => { if (abierta) poner(false); turno++; sala?.leave().catch(() => {}); sala = otro = null; });
-// Las claves temporales caducan a las 24 horas: con la página abierta mucho tiempo se piden otras
-addEventListener('visibilitychange', () => {
-  if (document.hidden || otro || !sala || !pedidas || Date.now() - pedidas < 12 * 3600e3) return;
-  sala.leave().catch(() => {}); sala = null; pedidas = 0; entrar();
-});
+addEventListener('pagehide', () => { if (abierta) poner(false); sala?.leave().catch(() => {}); sala = otro = null; });
 addEventListener('pageshow', e => { if (e.persisted && llave && !sala) entrar(); });
 addEventListener('hashchange', () => { if (FORMA.test(location.hash)) location.reload(); });
 colocar();

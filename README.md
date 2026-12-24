@@ -7,6 +7,7 @@ Abre la puerta de la nevera y verás a la otra persona al fondo, detrás de la c
 
 ## Cómo funciona
 - Toda la aplicación es un solo archivo, `index.html`. Para poder instalarla hacen falta además `manifest.webmanifest`, `sw.js` y la carpeta `iconos`, porque los navegadores los piden aparte.
+- Solo funciona en ordenador. En móviles y tabletas aparece un aviso en lugar de la nevera.
 - **Invitar** crea un enlace para una nevera de dos personas. Quien tenga el enlace puede entrar.
 - La videollamada va directa de navegador a navegador por WebRTC. [Trystero](https://github.com/dmotz/trystero) usa relés públicos de Nostr solo para poner en contacto a los dos navegadores, con el saludo cifrado.
 - Si una red bloquea la conexión directa, hace falta un servidor de retransmisión (TURN). La app no trae ninguno: sus datos se escriben en **Invitar** y viajan dentro del enlace, así que no están en este repositorio. Solo se usa cuando falla la vía directa, y el video pasa cifrado.
@@ -14,11 +15,10 @@ Abre la puerta de la nevera y verás a la otra persona al fondo, detrás de la c
 
 ## Instalarla
 Pulsa **Instalar** en la esquina de la página.
-- **Chrome o Edge, en ordenador o Android:** el navegador pide confirmación y la añade a tus aplicaciones.
-- **iPhone y iPad:** Compartir y «Añadir a pantalla de inicio».
+- **Chrome o Edge:** el navegador pide confirmación y la añade a tus aplicaciones.
 - **Safari en Mac:** Archivo y «Añadir al Dock».
 
-En iPhone, iPad y Safari la app instalada empieza sin tu nevera: pega el enlace en **Invitar**. Los enlaces que recibas también pueden abrirse en el navegador en lugar de en la app.
+En Safari la app instalada empieza sin tu nevera: pega el enlace en **Invitar**. Los enlaces que recibas también pueden abrirse en el navegador en lugar de en la app.
 
 ## Cambiar la aplicación
 `index.html` se genera, no lo edites a mano. Cambia `fuente/plantilla.html` y ejecuta:
