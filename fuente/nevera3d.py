@@ -7,7 +7,7 @@ from mathutils import Vector
 ap = argparse.ArgumentParser()
 ap.add_argument('out'); ap.add_argument('--ang', type=float, default=0); ap.add_argument('--w', type=int, default=700)
 ap.add_argument('--spp', type=int, default=32); ap.add_argument('--panel', action='store_true')
-ap.add_argument('--nota', action='store_true'); ap.add_argument('--fuente'); ap.add_argument('--mano')
+ap.add_argument('--nota', action='store_true'); ap.add_argument('--sin-nota', action='store_true'); ap.add_argument('--fuente'); ap.add_argument('--mano')
 A = ap.parse_args()
 random.seed(4)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -323,8 +323,9 @@ C.location = (0, -DIST - .08, .95); C.rotation_euler = (radians(90), 0, 0); c.se
 r = S.render; r.engine = 'CYCLES'; r.resolution_x = A.w; r.resolution_y = round(A.w / ASP); r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; r.filepath = A.out
 y = S.cycles; y.samples = A.spp; y.use_denoising = True; y.adaptive_threshold = .02; y.max_bounces = 10; y.transmission_bounces = 8; y.caustics_reflective = y.caustics_refractive = False; y.sample_clamp_indirect = 4; y.film_transparent_glass = False
 S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = .55
-if A.nota:   # repite solo el recuadro de la nota
+if A.nota or A.sin_nota:   # solo el recuadro de la nota: repetido, o con la puerta limpia
     from bpy_extras.object_utils import world_to_camera_view as wc
     bpy.context.view_layer.update(); q = [wc(S, C, nota.matrix_world @ v.co) for v in nota.data.vertices]
+    for o in (nota, *nota.children): o.hide_render = A.sin_nota
     r.use_border = True; r.border_min_x = min(v.x for v in q) - .012; r.border_max_x = max(v.x for v in q) + .012; r.border_min_y = min(v.y for v in q) - .022; r.border_max_y = max(v.y for v in q) + .02
 bpy.ops.render.render(write_still=True)
