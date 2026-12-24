@@ -10,7 +10,7 @@ Abre la puerta de la nevera y verás a la otra persona al fondo, detrás de la c
 - Solo funciona en ordenador. En móviles y tabletas aparece un aviso en lugar de la nevera.
 - **Invitar** crea un enlace para una nevera de dos personas. Quien tenga el enlace puede entrar.
 - La videollamada va directa de navegador a navegador por WebRTC. [Trystero](https://github.com/dmotz/trystero) usa relés públicos de Nostr solo para poner en contacto a los dos navegadores, con el saludo cifrado.
-- Si una red bloquea la conexión directa, hace falta un servidor de retransmisión (TURN). La app no trae ninguno: sus datos se escriben en **Invitar** y viajan dentro del enlace, así que no están en este repositorio. Solo se usa cuando falla la vía directa, y el video pasa cifrado.
+- La conexión es siempre directa. Si una de las dos redes la bloquea, la llamada no conecta y la app lo avisa.
 - Los mensajes grabados se guardan en el navegador y se mandan por correo desde la aplicación de correo de cada persona.
 
 ## Instalarla

@@ -66,7 +66,6 @@ dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #instala img{display:block;width:64px;height:64px;margin-bottom:12px}#instala ol{margin:0 0 14px;padding-left:1.3em}#instala li{margin-bottom:8px}
 #instala [hidden]{display:none}
 #unirse{border-top:1px solid #d3dee0;margin-top:10px;padding-top:16px}#unirse .fila{margin:10px 0 0}
-#red{border-top:1px solid #d3dee0;margin-top:16px}#red summary{min-height:44px;padding-top:12px;cursor:pointer;font-weight:600}#red label{display:block;margin-bottom:10px}#red .fila{margin:10px 0}#red p{margin-top:6px}
 #estado{margin:0;max-width:440px;padding:9px 16px;border-radius:18px;background:#0b2227e6;color:#fff;font-size:15px;font-weight:500;text-align:center;text-wrap:balance}
 #estado:empty{display:none}
 #estado.llama{background:#ffd23f;color:#17333a;font-weight:600}
@@ -139,18 +138,6 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
     <small id="rerror" role="alert" hidden>Ese enlace no es de una nevera. Cópialo entero y vuelve a pegarlo.</small>
     <div class="fila"><button type="submit">Entrar en su nevera</button></div>
   </form>
-  <details id="red">
-    <summary>¿La llamada no conecta entre redes distintas?</summary>
-    <form id="rele">
-      <p id="rexplica">Un servidor de retransmisión (TURN) hace de puente cuando la red bloquea la vía directa. Escribe los datos que te da tu proveedor.</p>
-      <label>Servidor <input id="rservidor" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="turn.ejemplo.com" required></label>
-      <label>Usuario <input id="rusuario" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <label>Contraseña <input id="rclave" type="password" autocomplete="off" required></label>
-      <small id="raviso" role="status"></small>
-      <div class="fila"><button type="submit">Guardar servidor</button><button id="rquitar" type="button" hidden>Quitar</button></div>
-      <small>Estos datos van dentro del enlace: los verá quien lo reciba.</small>
-    </form>
-  </details>
 </dialog>
 <dialog id="mensaje" aria-labelledby="mtitulo">
   <h2 id="mtitulo">Tu mensaje</h2>
@@ -351,34 +338,15 @@ let otro = null;                                // { id, abierta }
 let grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
 
 const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.([\w-]{8,900}))?$/;   // sala, clave y, si lo hay, servidor de retransmisión
+const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.[\w-]+)?$/;   // sala y clave; lo que siga es de enlaces antiguos y se descarta
 const guardar = v => { try { v ? localStorage.setItem('videonevera', v) : localStorage.removeItem('videonevera'); } catch { /* modo privado */ } };
 const recordar = () => { try { return localStorage.getItem('videonevera'); } catch { return null; } };
-
-// El servidor de retransmisión viaja dentro del enlace: así sus datos no están en la página pública
-const aTexto = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function leerRele(t) {
-  if (!t) return null;
-  try {
-    const [servidor, usuario, clave] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-    return [servidor, usuario, clave].every(x => typeof x === 'string' && x) && direcciones(servidor) ? { servidor, usuario, clave } : null;
-  } catch { return null; }
-}
-// De "servidor" o "servidor:puerto" a las direcciones que entiende WebRTC; null si no es un servidor
-function direcciones(servidor) {
-  const m = /^(?:turns?:)?([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::(\d{1,5}))?(?:\?transport=(?:udp|tcp))?$/i.exec(servidor.trim());
-  if (!m) return null;
-  const [, h, puerto] = m;
-  if (puerto) return [`turn:${h}:${puerto}`, `turn:${h}:${puerto}?transport=tcp`];
-  // Los puertos de la web pasan casi todos los cortafuegos
-  if (/(^|\.)metered\.(live|ca)$/i.test(h)) return [`turn:${h}:80`, `turn:${h}:80?transport=tcp`, `turn:${h}:443`, `turns:${h}:443?transport=tcp`];
-  return [`turn:${h}:3478`, `turn:${h}:3478?transport=tcp`];
-}
 
 function usar(hash) {
   const m = FORMA.exec(hash || '');
   if (!m) return false;
-  llave = { sala: m[1], clave: m[2], rele: leerRele(m[3]) };
+  hash = `#nevera=${m[1]}.${m[2]}`;
+  llave = { sala: m[1], clave: m[2] };
   guardar(hash);
   history.replaceState(null, '', hash);
   return true;
@@ -390,8 +358,7 @@ function entrar() {
   const s = sala = Trystero.joinRoom({ appId: 'videonevera', password: llave.clave, maxUsers: 2, identity: 'none', relayConfig: { redundancy: 8, warnOnRelayFailure: false },
     // Servidores STUN: solo le dicen a cada navegador cuál es su dirección pública
     rtcConfig: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] },
-    // Solo se usa si la vía directa falla, y lo que pasa por él va cifrado
-    ...llave.rele && { turnConfig: [{ urls: direcciones(llave.rele.servidor), username: llave.rele.usuario, credential: llave.rele.clave }] } }, llave.sala);
+  }, llave.sala);
   puertaRemota = s.makeAction('puerta');
   puertaRemota.onMessage((d, { peerId }) => {
     if (s !== sala || otro?.id !== peerId) return;
@@ -420,8 +387,8 @@ function entrar() {
   s.onError(e => {
     if (s !== sala || otro) return;
     if (e.code === 'room-full') problema = 'Esta nevera ya tiene dos personas dentro. Pide otro enlace o espera a que salga una.';
-    else if (e.code === 'peer-connect-failed') problema = llave.rele ? 'He encontrado la otra nevera, pero no consigo conectar ni con el servidor de retransmisión. Revisa sus datos en Invitar.' :
-      'He encontrado la otra nevera, pero una de las dos redes bloquea la conexión directa. Probad los dos con wifi, o añadid un servidor de retransmisión en Invitar.';
+    else if (e.code === 'peer-connect-failed') problema =
+      'He encontrado la otra nevera, pero una de las dos redes bloquea la conexión directa. Probad desde otra red.';
     else return;
     pintar();
   });
@@ -678,8 +645,7 @@ function nuevaLlave() {
   sala?.leave().catch(() => {});
   sala = otro = remoto = enviando = null;
   invitado = false;
-  const rele = llave?.rele;                     // el servidor se conserva al cambiar la cerradura
-  usar(`#nevera=${azar(12)}.${azar(18)}${rele ? '.' + aTexto([rele.servidor, rele.usuario, rele.clave]) : ''}`);
+  usar(`#nevera=${azar(12)}.${azar(18)}`);
   entrar();
 }
 function mostrarEnlace() {
@@ -691,7 +657,6 @@ $('invitar').onclick = () => {
   mostrarEnlace();
   $('local').hidden = location.protocol !== 'file:';
   $('recibido').value = ''; $('rerror').hidden = true;
-  verRele(); $('raviso').textContent = ''; $('red').open = problema.includes('retransmisión');
   $('compartir').hidden = !navigator.share || location.protocol === 'file:';
   dialogo.showModal();
 };
@@ -703,29 +668,6 @@ $('copiar').onclick = async () => {
 $('compartir').onclick = () => navigator.share({ title: 'VideoNevera', text: 'Abre tu nevera, que te estoy esperando.', url: location.href }).catch(() => {});
 $('listo').onclick = () => dialogo.close();
 $('cambiar').onclick = () => { nuevaLlave(); mostrarEnlace(); };
-
-function ponerRele(datos) {
-  const base = location.hash.split('.').slice(0, 2).join('.');
-  sala?.leave().catch(() => {});
-  sala = otro = remoto = enviando = null;
-  usar(base + (datos ? '.' + aTexto(datos) : ''));
-  entrar();
-  mostrarEnlace();
-  verRele();
-}
-function verRele() {
-  const { servidor = '', usuario = '', clave = '' } = llave?.rele || {};
-  $('rservidor').value = servidor; $('rusuario').value = usuario; $('rclave').value = clave;
-  $('rquitar').hidden = !servidor;
-}
-$('rele').onsubmit = e => {
-  e.preventDefault();
-  const datos = ['rservidor', 'rusuario', 'rclave'].map(i => $(i).value.trim());
-  if (!direcciones(datos[0])) { $('raviso').textContent = 'Eso no parece un servidor. Debería ser como turn.ejemplo.com o turn.ejemplo.com:3478.'; return; }
-  ponerRele(datos);
-  $('raviso').textContent = 'Guardado. El enlace ha cambiado: cópialo y mándaselo otra vez a la otra persona.';
-};
-$('rquitar').onclick = () => { ponerRele(null); $('raviso').textContent = 'Quitado. Manda otra vez el enlace.'; };
 
 // Un enlace recibido abre el navegador, no siempre la app instalada: por eso también se puede pegar
 function irA(texto) {
@@ -807,7 +749,7 @@ colocar();
 verInstalar();
 // Un enlace de invitación manda; si no lo hay, vuelve la última nevera usada
 const previa = recordar();
-if (usar(location.hash)) invitado = location.hash !== previa;
+if (usar(location.hash)) invitado = !previa?.startsWith(location.hash);
 else usar(previa);
 llave ? entrar() : pintar();
 }
