@@ -56,6 +56,9 @@ video.viva{opacity:1}
 #imanes button::before{content:"";position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1d6fc4 60%);box-shadow:0 2px 3px #0006}
 #imanes img{width:100%;flex:1;min-height:0;object-fit:cover;background:#17333a}
 #mensaje{width:min(640px,calc(100vw - 32px))}
+/* El video es vertical: va a la izquierda y lo demás, a su derecha */
+@media(min-width:600px){#mensaje[open]{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px}
+  #mensaje>*{grid-column:2}#mensaje>#repaso{grid-column:1;grid-row:1/-1;margin:0;max-height:calc(100vh - 80px)}}
 #mensaje video{position:static;display:block;opacity:1;height:auto;max-height:42vh;border-radius:10px;background:#000;margin-bottom:14px;object-fit:contain}
 #mensaje label{display:block;margin-bottom:12px}#mensaje label[hidden],#mensaje form[hidden],#mensaje div[hidden],#mensaje p[hidden]{display:none}
 #mensaje .principal{background:#17474f;color:#fff}#mensaje #borrar{background:none;color:#a32a1d;text-decoration:underline;padding:0 6px}
@@ -145,12 +148,14 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
   <video id="repaso" controls playsinline></video>
   <p id="maviso" hidden></p>
   <form id="envio">
+    <div class="fila" id="bajada"><button id="bajar" class="principal" type="button">Descargar al ordenador</button></div>
     <label id="para">Correo de la otra persona <input id="correo" type="email" autocomplete="email" placeholder="nombre@ejemplo.com"></label>
     <div class="fila">
       <button id="porMenu" class="principal" type="button">Enviar por correo</button>
-      <button id="porCorreo" class="principal" type="button">Abrir mi programa de correo</button>
+      <button id="porCorreo" type="button">Abrir mi programa de correo</button>
       <button id="porGmail" type="button">Abrir Gmail</button>
     </div>
+    <small id="amano">Una página web no puede adjuntar archivos a un correo. Al abrirlo, el video se descarga y tienes que arrastrarlo tú al mensaje.</small>
   </form>
   <div id="confirma" hidden>
     <p id="pasos"></p>
@@ -507,7 +512,7 @@ async function conBD(modo, hacer) {
 const minutos = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // El mensaje se graba dentro de la nevera: empieza cerrada, se abre, y se cierra al terminar
-const ANCHO = 1280, ALTO = 720, QUIETA = 400, GIRO = 1000;   // milisegundos con la puerta cerrada y en movimiento
+const ANCHO = 720, ALTO = 960, QUIETA = 400, GIRO = 1000;   // milisegundos con la puerta cerrada y en movimiento
 const lamina = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 function crearEscena() {
@@ -672,7 +677,8 @@ function verMensaje(m) {
   if (m.blob.size > LIMITE) avisos.push(`Ocupa ${Math.round(m.blob.size / 1e6)} MB y puede que el correo no lo admita. Si falla, graba uno más corto.`);
   if (m.suelto) avisos.push('No he podido guardarlo en este navegador: envíalo antes de cerrar la página.');
   $('maviso').textContent = avisos.join(' '); $('maviso').hidden = !avisos.length;
-  $('porMenu').hidden = !menu; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = menu;
+  $('porMenu').hidden = !menu; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = $('amano').hidden = menu;
+  $('bajar').textContent = 'Descargar al ordenador';
   try { $('correo').value ||= localStorage.getItem('videonevera-correo') || ''; } catch { /* modo privado */ }
   paso(false);
   if (!mensaje.open) mensaje.showModal();
@@ -690,20 +696,27 @@ $('porMenu').onclick = async () => {
   } catch (e) {
     if (e.name === 'AbortError') return;
     // Si el menú falla, queda la vía manual
-    $('porMenu').hidden = true; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = false;
+    $('porMenu').hidden = true; $('para').hidden = $('porCorreo').hidden = $('porGmail').hidden = $('amano').hidden = false;
     return;
   }
   paso(true, 'Si has elegido tu aplicación de correo, el video ya va adjunto. Yo no puedo ver si el correo ha salido.');
 };
 
+function descargar() {
+  const a = document.createElement('a');
+  a.href = urlRepaso; a.download = nombre(actual); a.click();
+  actual.bajado = true;
+}
+// Descargarlo no lo borra: sigue en la puerta hasta que la persona quiera
+$('bajar').onclick = () => { descargar(); $('bajar').textContent = 'Descargado. Descargar otra vez'; };
+
 function porOrdenador(abrir) {
   const c = $('correo');
   if (!c.reportValidity()) return;
   try { localStorage.setItem('videonevera-correo', c.value); } catch { /* modo privado */ }
-  const a = document.createElement('a');
-  a.href = urlRepaso; a.download = nombre(actual); a.click();
+  if (!actual.bajado) descargar();
   abrir(encodeURIComponent(c.value.trim()), encodeURIComponent(ASUNTO), encodeURIComponent(CUERPO));
-  paso(true, `He descargado ${nombre(actual)} y he abierto un correo ya escrito. Adjunta el archivo desde tu carpeta de descargas y envíalo. Esa copia tendrás que borrarla tú.`);
+  paso(true, `He abierto un correo ya escrito. Falta adjuntar el video: arrastra ${nombre(actual)} desde tu carpeta de descargas hasta el correo y envíalo. Esa copia tendrás que borrarla tú.`);
 }
 $('porCorreo').onclick = () => porOrdenador((para, asunto, cuerpo) => {
   const a = document.createElement('a'); a.href = `mailto:${para}?subject=${asunto}&body=${cuerpo}`; a.click();
