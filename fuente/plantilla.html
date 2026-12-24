@@ -66,7 +66,7 @@ dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #instala img{display:block;width:64px;height:64px;margin-bottom:12px}#instala ol{margin:0 0 14px;padding-left:1.3em}#instala li{margin-bottom:8px}
 #instala [hidden]{display:none}
 #unirse{border-top:1px solid #d3dee0;margin-top:10px;padding-top:16px}#unirse .fila{margin:10px 0 0}
-#red{border-top:1px solid #d3dee0;margin-top:16px}#red summary{min-height:44px;padding-top:12px;cursor:pointer;font-weight:600}#red label{display:block;margin-bottom:10px}#red .fila{margin:10px 0}#red p{margin-top:6px}
+#red{border-top:1px solid #d3dee0;margin-top:16px}#red summary{min-height:44px;padding-top:12px;cursor:pointer;font-weight:600}#red label{display:block;margin-bottom:10px}#red label[hidden]{display:none}#red .fila{margin:10px 0}#red p{margin-top:6px}
 #estado{margin:0;max-width:440px;padding:9px 16px;border-radius:18px;background:#0b2227e6;color:#fff;font-size:15px;font-weight:500;text-align:center;text-wrap:balance}
 #estado:empty{display:none}
 #estado.llama{background:#ffd23f;color:#17333a;font-weight:600}
@@ -130,9 +130,9 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
     <summary>¿La llamada no conecta entre redes distintas?</summary>
     <form id="rele">
       <p id="rexplica">Un servidor de retransmisión (TURN) hace de puente cuando la red bloquea la vía directa. Escribe los datos que te da tu proveedor.</p>
-      <label>Servidor <input id="rservidor" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="turn.ejemplo.com" required></label>
-      <label>Usuario <input id="rusuario" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <label>Contraseña <input id="rclave" type="password" autocomplete="off" required></label>
+      <label>Servidor <input id="rservidor" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="turn.ejemplo.com o https://…" required></label>
+      <label id="lusuario">Usuario <input id="rusuario" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label><span id="lclave">Contraseña</span> <input id="rclave" type="password" autocomplete="off" required></label>
       <small id="raviso" role="status"></small>
       <div class="fila"><button type="submit">Guardar servidor</button><button id="rquitar" type="button" hidden>Quitar</button></div>
       <small>Estos datos van dentro del enlace: los verá quien lo reciba.</small>
@@ -317,7 +317,7 @@ function apagar() {
 const estado = $('estado'), otroVideo = $('otroVideo'), mini = $('mini'), foto = $('foto'), micro = $('micro'), dialogo = $('dialogo');
 let llave = null, invitado = false, sala = null, puertaRemota = null;
 let otro = null;                                // { id, abierta }
-let grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
+let sinPuente = false, grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
 
 const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.([\w-]{8,900}))?$/;   // sala, clave y, si lo hay, servidor de retransmisión
@@ -330,8 +330,19 @@ function leerRele(t) {
   if (!t) return null;
   try {
     const [servidor, usuario, clave] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-    return [servidor, usuario, clave].every(x => typeof x === 'string' && x) && direcciones(servidor) ? { servidor, usuario, clave } : null;
+    return [servidor, usuario, clave].every(x => typeof x === 'string') && clave && (esPuente(servidor) || usuario && direcciones(servidor)) ? { servidor, usuario, clave } : null;
   } catch { return null; }
+}
+// Un puente es una función web que da claves temporales a cambio de un código (carpeta puente/)
+const esPuente = t => /^https:\/\/[a-z0-9.-]+(?:\/[\w./-]*)?$/i.test(t);
+let pedidas = 0;                                // cuándo se pidieron las claves temporales
+async function servidores({ servidor, usuario, clave }) {
+  if (!esPuente(servidor)) return [{ urls: direcciones(servidor), username: usuario, credential: clave }];
+  const r = await fetch(servidor, { headers: { Authorization: `Bearer ${clave}` }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(r.status);
+  pedidas = Date.now();
+  // Los navegadores no pueden usar el puerto 53 y perderían tiempo intentándolo
+  return (await r.json()).iceServers.filter(s => s.username).map(s => ({ ...s, urls: [].concat(s.urls).filter(u => !/:53(\?|$)/.test(u)) }));
 }
 // De "servidor" o "servidor:puerto" a las direcciones que entiende WebRTC; null si no es un servidor
 function direcciones(servidor) {
@@ -353,12 +364,22 @@ function usar(hash) {
   return true;
 }
 
-function entrar() {
+let turno = 0;
+async function entrar() {
   problema = '';
+  const este = ++turno;
+  let turn = null;
+  sinPuente = false;
+  pintar();
+  if (llave.rele) {
+    try { turn = await servidores(llave.rele); }
+    catch { sinPuente = true; }                 // aun así se intenta la vía directa
+    if (este !== turno) return;
+  }
   // La clave cifra el saludo que pasa por los relés públicos; el video va directo de navegador a navegador
   const s = sala = Trystero.joinRoom({ appId: 'videonevera', password: llave.clave, maxUsers: 2, identity: 'none', relayConfig: { redundancy: 8, warnOnRelayFailure: false },
     // Solo se usa si la vía directa falla, y lo que pasa por él va cifrado
-    ...llave.rele && { turnConfig: [{ urls: direcciones(llave.rele.servidor), username: llave.rele.usuario, credential: llave.rele.clave }] } }, llave.sala);
+    ...turn && { turnConfig: turn } }, llave.sala);
   puertaRemota = s.makeAction('puerta');
   puertaRemota.onMessage((d, { peerId }) => {
     if (s !== sala || otro?.id !== peerId) return;
@@ -387,7 +408,8 @@ function entrar() {
   s.onError(e => {
     if (s !== sala || otro) return;
     if (e.code === 'room-full') problema = 'Esta nevera ya tiene dos personas dentro. Pide otro enlace o espera a que salga una.';
-    else if (e.code === 'peer-connect-failed') problema = llave.rele ? 'He encontrado la otra nevera, pero no consigo conectar ni con el servidor de retransmisión. Revisa sus datos en Invitar.' :
+    else if (e.code === 'peer-connect-failed') problema = sinPuente ? 'La red bloquea la conexión directa y el servidor de retransmisión no me ha dado paso. Revisa sus datos en Invitar.' :
+      llave.rele ? 'He encontrado la otra nevera, pero no consigo conectar ni con el servidor de retransmisión. Revisa sus datos en Invitar.' :
       'He encontrado la otra nevera, pero una de las dos redes bloquea la conexión directa. Probad los dos con wifi, o añadid un servidor de retransmisión en Invitar.';
     else return;
     pintar();
@@ -684,11 +706,19 @@ function verRele() {
   const { servidor = '', usuario = '', clave = '' } = llave?.rele || {};
   $('rservidor').value = servidor; $('rusuario').value = usuario; $('rclave').value = clave;
   $('rquitar').hidden = !servidor;
+  verCampos();
 }
+function verCampos() {
+  const p = esPuente($('rservidor').value.trim());
+  $('lusuario').hidden = p; $('rusuario').required = !p;
+  $('lclave').textContent = p ? 'Código' : 'Contraseña';
+}
+$('rservidor').oninput = verCampos;
 $('rele').onsubmit = e => {
   e.preventDefault();
   const datos = ['rservidor', 'rusuario', 'rclave'].map(i => $(i).value.trim());
-  if (!direcciones(datos[0])) { $('raviso').textContent = 'Eso no parece un servidor. Debería ser como turn.ejemplo.com o turn.ejemplo.com:3478.'; return; }
+  if (esPuente(datos[0])) datos[1] = '';
+  else if (!direcciones(datos[0])) { $('raviso').textContent = 'Eso no parece un servidor. Debería ser como turn.ejemplo.com o turn.ejemplo.com:3478.'; return; }
   ponerRele(datos);
   $('raviso').textContent = 'Guardado. El enlace ha cambiado: cópialo y mándaselo otra vez a la otra persona.';
 };
@@ -770,7 +800,12 @@ puerta.onpointerup = puerta.onpointercancel = e => {
 
 addEventListener('resize', colocar);
 // Al salir de la página la nevera queda cerrada y la cámara apagada
-addEventListener('pagehide', () => { if (abierta) poner(false); sala?.leave().catch(() => {}); sala = otro = null; });
+addEventListener('pagehide', () => { if (abierta) poner(false); turno++; sala?.leave().catch(() => {}); sala = otro = null; });
+// Las claves temporales caducan a las 24 horas: con la página abierta mucho tiempo se piden otras
+addEventListener('visibilitychange', () => {
+  if (document.hidden || otro || !sala || !pedidas || Date.now() - pedidas < 12 * 3600e3) return;
+  sala.leave().catch(() => {}); sala = null; pedidas = 0; entrar();
+});
 addEventListener('pageshow', e => { if (e.persisted && llave && !sala) entrar(); });
 addEventListener('hashchange', () => { if (FORMA.test(location.hash)) location.reload(); });
 colocar();
