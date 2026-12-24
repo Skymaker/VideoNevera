@@ -55,6 +55,7 @@ video.viva{opacity:1}
 #imanes button:nth-child(odd){transform:rotate(-3deg)}#imanes button:nth-child(even){transform:rotate(2.5deg)}
 #imanes button::before{content:"";position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd8ff,#1d6fc4 60%);box-shadow:0 2px 3px #0006}
 #imanes img{width:100%;flex:1;min-height:0;object-fit:cover;background:#17333a}
+#mensaje{width:min(640px,calc(100vw - 32px))}
 #mensaje video{position:static;display:block;opacity:1;height:auto;max-height:42vh;border-radius:10px;background:#000;margin-bottom:14px;object-fit:contain}
 #mensaje label{display:block;margin-bottom:12px}#mensaje label[hidden],#mensaje form[hidden],#mensaje div[hidden],#mensaje p[hidden]{display:none}
 #mensaje .principal{background:#17474f;color:#fff}#mensaje #borrar{background:none;color:#a32a1d;text-decoration:underline;padding:0 6px}
@@ -194,12 +195,25 @@ const ctx = lienzo.getContext('2d');
 const calma = matchMedia('(prefers-reduced-motion:reduce)');
 let agarre = null, abierta = false, angulo = 0, camara = null, intento = 0, audio = null, anima = 0, vista;
 
-function colocar() {
-  const { clientWidth: W, clientHeight: H } = $('vista');
+// Encuadre de la escena en una ventana de W × H; lo comparten la pantalla y los mensajes grabados
+function encuadrar(W, H) {
   const h = Math.max(H, Math.min(1.12 * H, 2.42 * W), Math.min(W / 1.75, 1.28 * H));
   // Al abrir, la vista se acerca hasta que el fondo de la nevera ocupa buena parte de la pantalla
   const z = Math.max(1, Math.min(.60 * H / (.391 * h), .84 * W / (.271 * h)));
-  vista = { W, H, h, z };
+  return { W, H, h, z };
+}
+
+// Posición y escala de la escena con la puerta a g grados
+function situar({ W, H, h, z }, g) {
+  const p = g / ABIERTA, s = p * p * (3 - 2 * p), e = 1 + (z - 1) * s;
+  const y0 = -(h - H) * .35, y1 = Math.max(H - h * z, Math.min(0, .44 * H - .357 * h * z));
+  return { x: W / 2 - .875 * h * e, y: y0 + (y1 - y0) * s, e };
+}
+
+function colocar() {
+  const { clientWidth, clientHeight } = $('vista');
+  vista = encuadrar(clientWidth, clientHeight);
+  const { h, z } = vista;
   document.documentElement.style.setProperty('--h', h + 'px');
   document.documentElement.style.setProperty('--z', z);
   girar(angulo);
@@ -208,20 +222,25 @@ function colocar() {
 function girar(g) {
   angulo = g;
   $('imanes').classList.toggle('fuera', g > 0);
-  const { W, H, h, z } = vista, p = g / ABIERTA, s = p * p * (3 - 2 * p), e = 1 + (z - 1) * s;
-  const y0 = -(h - H) * .35, y1 = Math.max(H - h * z, Math.min(0, .44 * H - .357 * h * z));
-  escena.style.transform = `translate(${-.875 * h * e}px,${y0 + (y1 - y0) * s}px) scale(${e})`;
+  const { x, y, e } = situar(vista, g);
+  escena.style.transform = `translate(${x - vista.W / 2}px,${y}px) scale(${e})`;   // #escena ya parte del centro
   cerradaImg.classList.toggle('ver', g === 0);
   abiertaImg.classList.toggle('ver', g === ABIERTA);
-  if (g === 0 || g === ABIERTA) return;
+  if (g > 0 && g < ABIERTA) mezclar(ctx, g, !!agarre);
+}
+
+function mezclar(ctx, g, nitido) {
   let k = fotos.findIndex(f => f[0] > g);
   const [ga, a] = fotos[k - 1], [gb, b] = fotos[k];
   let t = (g - ga) / (gb - ga);
-  if (agarre) t = Math.round(t);   // con la puerta en la mano, el fotograma más cercano y nítido
+  if (nitido) t = Math.round(t);   // con la puerta en la mano, el fotograma más cercano y nítido
   // Si se mueve sola, mezcla de los dos fotogramas vecinos, respetando la transparencia
   ctx.globalCompositeOperation = 'copy'; ctx.globalAlpha = 1 - t; ctx.drawImage(a, 0, 0, 1300, 743);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = t; ctx.drawImage(b, 0, 0, 1300, 743);
 }
+
+// La puerta se abre de un tirón y se cierra acompañada
+const recorrido = (desde, hasta, p) => p === 1 ? hasta : desde + (hasta - desde) * (hasta ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p));
 
 async function mover(hasta) {
   const este = ++anima;
@@ -231,24 +250,24 @@ async function mover(hasta) {
   const desde = angulo, dura = 250 + 750 * Math.abs(hasta - desde) / ABIERTA, t0 = performance.now();
   requestAnimationFrame(function paso(t) {
     if (este !== anima) return;
-    const p = Math.min(1, Math.max(0, (t - t0) / dura)), s = hasta ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p);
-    girar(p === 1 ? hasta : desde + (hasta - desde) * s);
+    const p = Math.min(1, Math.max(0, (t - t0) / dura));
+    girar(recorrido(desde, hasta, p));
     if (p < 1) requestAnimationFrame(paso);
   });
 }
 
 // Golpe sordo de la puerta, sintetizado para no depender de archivos
-function sonar(abre) {
+function sonar(abre, salida, espera = abre ? 0 : .8) {
   try {
     audio ??= new AudioContext();
     audio.resume();
-    const t = audio.currentTime + (abre ? 0 : .8), o = audio.createOscillator(), v = audio.createGain();
+    const t = audio.currentTime + espera, o = audio.createOscillator(), v = audio.createGain();
     o.frequency.setValueAtTime(abre ? 170 : 110, t);
     o.frequency.exponentialRampToValueAtTime(abre ? 90 : 42, t + .16);
     v.gain.setValueAtTime(.0001, t);
     v.gain.exponentialRampToValueAtTime(abre ? .12 : .35, t + .012);
     v.gain.exponentialRampToValueAtTime(.0001, t + .2);
-    o.connect(v).connect(audio.destination);
+    o.connect(v).connect(salida ?? audio.destination);
     o.start(t); o.stop(t + .22);
   } catch { /* sin sonido la nevera funciona igual */ }
 }
@@ -332,7 +351,7 @@ function apagar() {
 const estado = $('estado'), otroVideo = $('otroVideo'), mini = $('mini'), foto = $('foto'), micro = $('micro'), dialogo = $('dialogo');
 let llave = null, invitado = false, sala = null, puertaRemota = null;
 let otro = null;                                // { id, abierta }
-let grabacion = null, remoto = null, enviando = null, silencio = false, problema = '';
+let grabacion = null, cerrando = null, remoto = null, enviando = null, silencio = false, problema = '';
 
 const azar = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const FORMA = /^#nevera=([\w-]{12,40})\.([\w-]{16,60})(?:\.[\w-]+)?$/;   // sala y clave; lo que siga es de enlaces antiguos y se descarta
@@ -442,11 +461,11 @@ function pintar() {
   video.classList.toggle('viva', !!camara && !seVe);
   foto.hidden = !(camara && seVe);
   micro.hidden = !camara?.getAudioTracks().length;
-  $('grabar').hidden = !grabacion && !(camara && !seVe && window.MediaRecorder);
-  $('invitar').hidden = !!otro || !!grabacion;
+  $('grabar').hidden = !grabacion && !(camara && !seVe && !cerrando && window.MediaRecorder);
+  $('invitar').hidden = !!otro || !!grabacion || !!cerrando;
   const llama = !!otro?.abierta && !abierta;
   estado.classList.toggle('llama', llama);
-  const frase = seVe ? '' : grabacion ? 'Grabando, hasta 2 minutos. Pulsa el botón rojo para terminar.' :
+  const frase = cerrando ? 'Cerrando la nevera de tu mensaje…' : seVe ? '' : grabacion ? grabacion.abriendo ? 'Abriendo la nevera de tu mensaje…' : 'Grabando, hasta 2 minutos. Pulsa el botón rojo para terminar.' :
     problema && !otro ? problema :
     camara && !otro ? 'Si no hay nadie, deja un mensaje grabado con el botón rojo.' : !llave ? '' :
     !otro ? (invitado ? 'Buscando la otra nevera…' : 'Esperando a que la otra persona abra tu enlace.') :
@@ -487,56 +506,132 @@ async function conBD(modo, hacer) {
 
 const minutos = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// El mensaje se graba dentro de la nevera: empieza cerrada, se abre, y se cierra al terminar
+const ANCHO = 1280, ALTO = 720, QUIETA = 400, GIRO = 1000;   // milisegundos con la puerta cerrada y en movimiento
+const lamina = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+function crearEscena() {
+  const cuadro = encuadrar(ANCHO, ALTO), lado = cuadro.h * cuadro.z;
+  const total = lamina(ANCHO, ALTO), c = total.getContext('2d', { alpha: false });
+  const hoja = lamina(1300, 743), ch = hoja.getContext('2d');           // la puerta en movimiento
+  const marco = lamina(ANCHO, ALTO), cm = marco.getContext('2d');       // la nevera abierta, que no cambia
+  const persona = lamina(Math.round(.158 * 1.75 * lado), Math.round(.396 * lado)), cp = persona.getContext('2d');
+  const { width: w, height: h } = persona;
+  c.imageSmoothingQuality = cm.imageSmoothingQuality = cp.imageSmoothingQuality = 'high';
+  const poner = (x, imagen, { x: izq, y, e }) => x.drawImage(imagen, izq, y, 1.75 * cuadro.h * e, cuadro.h * e);
+  poner(cm, abiertaImg, situar(cuadro, ABIERTA));
+  // La misma luz que tiene en pantalla el fondo de la nevera
+  const luz = cp.createLinearGradient(0, 0, 0, 24);
+  luz.addColorStop(0, '#fff9'); luz.addColorStop(1, '#fff0');
+  return {
+    total,
+    // Copia la cámara recortada como en pantalla; si no se llama, queda el último instante
+    mirar() {
+      const { videoWidth: vw, videoHeight: vh } = video;
+      if (!vw) return;
+      const k = Math.max(w / vw, h / vh);
+      cp.drawImage(video, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k);
+      cp.fillStyle = luz; cp.fillRect(0, 0, w, 24);
+    },
+    pintar(g) {
+      const sitio = situar(cuadro, g), alto = cuadro.h * sitio.e;
+      if (g === 0) return poner(c, cerradaImg, sitio);
+      c.drawImage(persona, sitio.x + .421 * 1.75 * alto, sitio.y + .159 * alto, .158 * 1.75 * alto, .396 * alto);
+      if (g === ABIERTA) return c.drawImage(marco, 0, 0);
+      mezclar(ch, g);
+      poner(c, hoja, sitio);
+    }
+  };
+}
+
 function grabar() {
   // H.264 se ve en cualquier correo; WebM queda para los navegadores que no lo graban
   const tipo = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
-  const trozos = [], t0 = performance.now();
-  let rec;
+  const trozos = [];
+  const g = { angulo: 0, abriendo: true, soltar: [] };
+  const limpiar = () => { for (const f of g.soltar.splice(0)) f(); };
   try {
-    // Pistas clonadas: cortar la llamada o la cámara no estropea lo grabado
-    const copia = new MediaStream(camara.getTracks().map(p => p.clone()));
-    rec = new MediaRecorder(copia, { mimeType: tipo, videoBitsPerSecond: 1e6, audioBitsPerSecond: 64e3 });
-    const c = document.createElement('canvas'); c.width = 240; c.height = 240;
-    const l = Math.min(video.videoWidth, video.videoHeight);
+    const dibujo = crearEscena();
+    const c = lamina(240, 240), l = Math.min(video.videoWidth, video.videoHeight);
     c.getContext('2d').drawImage(video, (video.videoWidth - l) / 2, (video.videoHeight - l) / 2, l, l, 0, 0, 240, 240);
-    const g = grabacion = { rec, copia, mini: c.toDataURL('image/jpeg', .7), reloj: 0 };
+    g.mini = c.toDataURL('image/jpeg', .7);
+
+    // Sonido del archivo: el micrófono y los golpes de la puerta, que aquí no suenan por los altavoces
+    audio ??= new AudioContext();
+    audio.resume();
+    const mezcla = audio.createMediaStreamDestination();
+    if (camara.getAudioTracks().length) {
+      const voz = audio.createMediaStreamSource(camara);
+      voz.connect(mezcla);
+      g.callar = () => voz.disconnect();
+      g.soltar.push(g.callar);
+    }
+
+    dibujo.mirar(); dibujo.pintar(0);
+    const flujo = new MediaStream([...dibujo.total.captureStream(30).getVideoTracks(), ...mezcla.stream.getAudioTracks()]);
+    g.soltar.push(() => flujo.getTracks().forEach(p => p.stop()));
+    const rec = g.rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 1e6, audioBitsPerSecond: 64e3 });
     rec.ondataavailable = e => e.data.size && trozos.push(e.data);
     rec.onstop = () => {
-      copia.getTracks().forEach(p => p.stop());
-      const segundos = (g.fin - t0) / 1000;
-      if (trozos.length) guardarMensaje(new Blob(trozos, { type: rec.mimeType.split(';')[0] }), segundos, g.mini);
+      if (grabacion === g) grabacion = null;
+      if (cerrando === g) cerrando = null;
+      limpiar();
+      pintar();
+      if (trozos.length) guardarMensaje(new Blob(trozos, { type: rec.mimeType.split(';')[0] }), (performance.now() - t0) / 1000, g.mini);
     };
     rec.onerror = pararGrabacion;
-    rec.start(1000);
-    const marcar = () => {
-      const s = (performance.now() - t0) / 1000;
-      $('reloj').textContent = minutos(s);
-      if (s >= MAXIMO) pararGrabacion();
+
+    const t0 = performance.now();
+    const cuadro = () => {
+      const t = performance.now();
+      if (g.fin) {
+        const p = Math.min(1, (t - g.fin) / GIRO);
+        g.angulo = recorrido(g.desde, 0, p);
+        if (t - g.fin > GIRO + QUIETA && rec.state !== 'inactive') rec.stop();
+      } else {
+        dibujo.mirar();
+        g.angulo = recorrido(0, ABIERTA, Math.min(1, Math.max(0, (t - t0 - QUIETA) / GIRO)));
+        const s = Math.max(0, t - t0 - QUIETA - GIRO) / 1000;
+        if (g.abriendo && s) { g.abriendo = false; pintar(); }
+        $('reloj').textContent = minutos(s);
+        if (s >= MAXIMO) pararGrabacion();
+      }
+      dibujo.pintar(g.angulo);
     };
-    g.reloj = setInterval(marcar, 250);
-    marcar();
+    // El ritmo lo marca un worker: los relojes de la página se frenan si se cambia de pestaña
+    const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 30)'], { type: 'text/javascript' }));
+    const ritmo = new Worker(url);
+    g.soltar.push(() => { ritmo.terminate(); URL.revokeObjectURL(url); });
+    ritmo.onmessage = cuadro;
+    rec.start(1000);
+    sonar(true, mezcla, QUIETA / 1000);
+    g.golpe = () => sonar(false, mezcla, GIRO * .8 / 1000);
+    grabacion = g;
   } catch {
-    grabacion = null;
+    limpiar();
     return decir('Este navegador no me deja grabar video.');
   }
+  $('reloj').textContent = minutos(0);
   $('grabar').classList.add('graba');
   $('grabar').setAttribute('aria-label', 'Terminar la grabación');
   pintar();
 }
 
+// Deja de mirar y de escuchar en el acto; el archivo sigue lo justo para que se vea cerrar la puerta
 function pararGrabacion() {
   if (!grabacion) return;
-  const g = grabacion;
+  const g = cerrando = grabacion;
   grabacion = null;
   g.fin = performance.now();
-  clearInterval(g.reloj);
-  if (g.rec.state !== 'inactive') g.rec.stop();
+  g.desde = g.angulo;
+  g.callar?.();
+  g.golpe();
   $('reloj').textContent = '';
   $('grabar').classList.remove('graba');
   $('grabar').setAttribute('aria-label', 'Grabar un mensaje');
   pintar();
 }
-$('grabar').onclick = () => grabacion ? pararGrabacion() : grabar();
+$('grabar').onclick = () => grabacion ? pararGrabacion() : listas.then(() => { if (camara && !grabacion && !cerrando) grabar(); });
 
 async function guardarMensaje(blob, segundos, mini) {
   const m = { id: Date.now(), blob, segundos, mini };
@@ -635,7 +730,7 @@ $('aunNo').onclick = () => paso(false);
 $('luego').onclick = () => mensaje.close();
 $('borrar').onclick = quitar;
 mensaje.onclose = () => { repaso.pause(); repaso.removeAttribute('src'); repaso.load(); URL.revokeObjectURL(urlRepaso); actual = null; };
-addEventListener('beforeunload', e => { if (grabacion || mensajes.some(m => m.suelto)) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (grabacion || cerrando || mensajes.some(m => m.suelto)) e.preventDefault(); });
 conBD('readonly', t => t.getAll()).then(v => { mensajes = [...v, ...mensajes]; colgar(); }).catch(() => {});
 
 function nuevaLlave() {
