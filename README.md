@@ -9,7 +9,7 @@ Abre la puerta de la nevera y verás a la otra persona al fondo, detrás de la c
 - Toda la aplicación es un solo archivo, `index.html`. Para poder instalarla hacen falta además `manifest.webmanifest`, `sw.js` y la carpeta `iconos`, porque los navegadores los piden aparte.
 - **Invitar** crea un enlace para una nevera de dos personas. Quien tenga el enlace puede entrar.
 - La videollamada va directa de navegador a navegador por WebRTC. [Trystero](https://github.com/dmotz/trystero) usa relés públicos de Nostr solo para poner en contacto a los dos navegadores, con el saludo cifrado.
-- No hay servidor de retransmisión (TURN), así que en algunas redes la conexión directa puede fallar.
+- Si una red bloquea la conexión directa, hace falta un servidor de retransmisión (TURN). La app no trae ninguno: sus datos se escriben en **Invitar** y viajan dentro del enlace, así que no están en este repositorio. Solo se usa cuando falla la vía directa, y el video pasa cifrado.
 - Los mensajes grabados se guardan en el navegador y se mandan por correo desde la aplicación de correo de cada persona.
 
 ## Instalarla
