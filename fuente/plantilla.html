@@ -6,7 +6,9 @@
 <title>VideoNevera</title>
 <meta name="description" content="Abre la nevera y habla en video con otra persona, de navegador a navegador, o déjale un mensaje grabado.">
 <meta name="theme-color" content="#17474f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='2' width='18' height='27' rx='4' fill='%23c4200f'/%3E%3Cpath d='M9 29h3v2H9zM20 29h3v2h-3z' fill='%23222'/%3E%3Cpath d='M21.500 8v8' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="%%ICONO%%">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -59,6 +61,11 @@ video.viva{opacity:1}
 dialog input{margin-top:4px}dialog{max-height:calc(100% - 24px);overflow:auto}
 #micro{width:50px;padding:0!important;display:grid;place-items:center}
 #micro[aria-pressed=true]{background:#c2281a;color:#fff}#micro[aria-pressed=false] .tacha{display:none}
+#instalar{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:0 16px 0 12px;border-radius:22px;background:#0b2227e6;color:#fff;font-size:15px;display:flex;align-items:center;gap:8px}
+#instalar[hidden]{display:none}
+#instala img{display:block;width:64px;height:64px;margin-bottom:12px}#instala ol{margin:0 0 14px;padding-left:1.3em}#instala li{margin-bottom:8px}
+#instala [hidden]{display:none}
+#unirse{border-top:1px solid #d3dee0;margin-top:10px;padding-top:16px}#unirse .fila{margin:10px 0 0}
 #estado{margin:0;max-width:440px;padding:9px 16px;border-radius:18px;background:#0b2227e6;color:#fff;font-size:15px;font-weight:500;text-align:center;text-wrap:balance}
 #estado:empty{display:none}
 #estado.llama{background:#ffd23f;color:#17333a;font-weight:600}
@@ -94,6 +101,16 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
     <button id="micro" type="button" aria-pressed="false" aria-label="Silenciar mi micrófono" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="tacha" d="M4 3l16 18"/></svg></button>
   </div>
 </div>
+<button id="instalar" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10.500l5 5 5-5M4 20h16"/></svg>Instalar</button>
+<dialog id="instala" aria-labelledby="ititulo">
+  <img alt="" src="%%ICONO%%">
+  <h2 id="ititulo">Instala VideoNevera</h2>
+  <p>Tendrás la nevera con su icono, en su propia ventana.</p>
+  <ol id="ipasos"></ol>
+  <div id="illave" hidden><p>La app instalada empieza sin tu nevera. Copia ahora su enlace y pégalo en la app, en <b>Invitar</b>.</p>
+    <div class="fila"><button id="icopiar" type="button">Copiar el enlace de mi nevera</button></div></div>
+  <button id="icerrar" type="button">Cerrar</button>
+</dialog>
 <dialog id="dialogo" aria-labelledby="dtitulo">
   <h2 id="dtitulo">Invita a una persona</h2>
   <p>Mándale este enlace. Cuando los dos abráis la nevera, os veréis.</p>
@@ -102,6 +119,12 @@ dialog small{display:block;font-size:14px;color:#41585e;margin-bottom:10px}dialo
   <small id="local" hidden>Has abierto la página como archivo de tu ordenador, así que este enlace solo funciona en este mismo ordenador. Servirá para otras personas cuando la página esté publicada.</small>
   <small>Quien tenga el enlace puede entrar, y solo caben dos personas a la vez.</small>
   <button id="cambiar" type="button">Cambiar la cerradura: el enlace anterior dejará de servir</button>
+  <form id="unirse" novalidate>
+    <label for="recibido">¿Te han invitado a ti? Pega aquí el enlace que te han mandado.</label>
+    <input id="recibido" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="rerror">
+    <small id="rerror" role="alert" hidden>Ese enlace no es de una nevera. Cópialo entero y vuelve a pegarlo.</small>
+    <div class="fila"><button type="submit">Entrar en su nevera</button></div>
+  </form>
 </dialog>
 <dialog id="mensaje" aria-labelledby="mtitulo">
   <h2 id="mtitulo">Tu mensaje</h2>
@@ -220,6 +243,7 @@ function poner(abre) {
   puerta.classList.toggle('abierta', abre);
   mando.textContent = abre ? 'Cerrar la nevera' : 'Abrir la nevera';
   mando.setAttribute('aria-expanded', abre);
+  verInstalar();
   if (!cambia) return;
   sonar(abre);
   abre ? encender() : apagar();
@@ -596,6 +620,7 @@ $('invitar').onclick = () => {
   if (!llave) nuevaLlave();
   mostrarEnlace();
   $('local').hidden = location.protocol !== 'file:';
+  $('recibido').value = ''; $('rerror').hidden = true;
   $('compartir').hidden = !navigator.share || location.protocol === 'file:';
   dialogo.showModal();
 };
@@ -607,6 +632,55 @@ $('copiar').onclick = async () => {
 $('compartir').onclick = () => navigator.share({ title: 'VideoNevera', text: 'Abre tu nevera, que te estoy esperando.', url: location.href }).catch(() => {});
 $('listo').onclick = () => dialogo.close();
 $('cambiar').onclick = () => { nuevaLlave(); mostrarEnlace(); };
+
+// Un enlace recibido abre el navegador, no siempre la app instalada: por eso también se puede pegar
+function irA(texto) {
+  const hash = /#nevera=[\w.-]+/.exec(texto)?.[0];
+  if (!FORMA.test(hash || '')) return false;
+  if (hash !== location.hash) location.hash = hash;   // hashchange recarga con la nevera nueva
+  return true;
+}
+$('unirse').onsubmit = e => {
+  e.preventDefault();
+  if (irA($('recibido').value)) dialogo.close(); else $('rerror').hidden = false;
+};
+
+// ---------- instalar como app ----------
+const instala = $('instala'), web = location.protocol !== 'file:';
+const suelta = matchMedia('(display-mode:standalone)');
+let oferta = null, instalada = false;           // oferta: el aviso de instalación del propio navegador
+const verInstalar = () => { $('instalar').hidden = !web || instalada || abierta || suelta.matches || !!navigator.standalone; };
+const ua = navigator.userAgent;
+const esIOS = /iPhone|iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+const esSafariMac = !esIOS && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
+const PASOS = esIOS ? ['Pulsa el botón Compartir del navegador. En algunos iPhone está dentro del menú de los tres puntos.', 'Elige «Añadir a pantalla de inicio» y confirma.'] :
+  esSafariMac ? ['Abre el menú Archivo de Safari.', 'Elige «Añadir al Dock» y confirma.'] :
+  /Android/.test(ua) ? ['Abre el menú del navegador, el de los tres puntos.', 'Elige «Instalar aplicación» o «Añadir a pantalla de inicio».'] :
+  /Firefox/.test(ua) ? ['Abre esta página con Chrome o Edge.', 'Pulsa otra vez Instalar.'] :
+  ['Busca el icono de instalar en la barra de direcciones, o «Instalar VideoNevera» en el menú del navegador.', 'Si ya la tienes instalada, ábrela desde tus aplicaciones.'];
+$('ipasos').replaceChildren(...PASOS.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); oferta = e; });
+addEventListener('appinstalled', () => { instalada = true; oferta = null; verInstalar(); });
+suelta.addEventListener('change', verInstalar);
+$('instalar').onclick = async () => {
+  if (oferta) {
+    const o = oferta;
+    oferta = null;                              // cada oferta solo se puede usar una vez
+    try { await o.prompt(); return; } catch { /* quedan los pasos a mano */ }
+  }
+  // En Safari la app instalada no comparte lo guardado en el navegador
+  $('illave').hidden = !llave || !(esIOS || esSafariMac);
+  $('icopiar').textContent = 'Copiar el enlace de mi nevera';
+  instala.showModal();
+};
+$('icopiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); $('icopiar').textContent = 'Copiado'; }
+  catch { $('icopiar').textContent = 'No he podido copiarlo'; }
+};
+$('icerrar').onclick = () => instala.close();
+// Con la app ya abierta, un enlace de invitación llega aquí sin recargar la ventana
+window.launchQueue?.setConsumer(({ targetURL }) => { if (targetURL) irA(targetURL); });
+if (web) navigator.serviceWorker?.register('sw.js').catch(() => {});
 
 mando.onclick = () => poner(!abierta);
 otra.onclick = encender;
@@ -639,6 +713,7 @@ addEventListener('pagehide', () => { if (abierta) poner(false); sala?.leave().ca
 addEventListener('pageshow', e => { if (e.persisted && llave && !sala) entrar(); });
 addEventListener('hashchange', () => { if (FORMA.test(location.hash)) location.reload(); });
 colocar();
+verInstalar();
 // Un enlace de invitación manda; si no lo hay, vuelve la última nevera usada
 const previa = recordar();
 if (usar(location.hash)) invitado = location.hash !== previa;

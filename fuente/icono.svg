@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="t" x2="0" y2="1"><stop stop-color="#2a8791"/><stop offset="1" stop-color="#0f4149"/></linearGradient>
+<linearGradient id="r" x2="1" y2=".25"><stop stop-color="#f0503c"/><stop offset=".3" stop-color="#d92a1a"/><stop offset="1" stop-color="#ab170c"/></linearGradient>
+<linearGradient id="c"><stop stop-color="#fff"/><stop offset="1" stop-color="#b9c8cc"/></linearGradient>
+</defs>
+<rect id="fondo" width="512" height="512" rx="112" fill="url(#t)"/>
+<g id="nevera">
+<ellipse cx="256" cy="462" rx="150" ry="13" fill="#06252b" opacity=".45"/>
+<path d="M158 440h44v22h-44zM310 440h44v22h-44z" fill="#14262b"/>
+<rect x="126" y="50" width="260" height="400" rx="58" fill="#7d0f07"/>
+<rect x="126" y="50" width="260" height="390" rx="56" fill="url(#r)"/>
+<path d="M148 160v-48q0-40 40-40h70" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".5"/>
+<rect x="340" y="238" width="22" height="122" rx="11" fill="#6d0d06" opacity=".6"/>
+<rect x="334" y="232" width="22" height="122" rx="11" fill="url(#c)"/>
+<g fill="#7d0f07" opacity=".45" transform="translate(5 8)"><rect x="164" y="134" width="118" height="92" rx="24"/><path d="M294 170l38-25q12-7 12 7v56q0 14-12 7l-38-25z"/></g>
+<g fill="#ffd23f"><rect x="164" y="134" width="118" height="92" rx="24"/><path d="M294 170l38-25q12-7 12 7v56q0 14-12 7l-38-25z"/></g>
+</g>
+</svg>
